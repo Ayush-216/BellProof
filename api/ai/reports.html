@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>BellProof | Verification reports</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#142c40;background:#f1f5f8;font:16px/1.5 system-ui,sans-serif}
+header{background:#102b41;color:white}
+main,nav{max-width:1140px;margin:auto;padding:0 26px}
+nav,.row,li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+nav{height:68px;font-weight:700;font-size:21px}
+small, label{font-size:12px;letter-spacing:1.3px;font-weight:700;text-transform:uppercase}
+nav small{color:#abdace}
+.top{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:32px 0 20px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,3vw,36px);letter-spacing:-1px}
+h2{font-size:19px}h3{font-size:16px}
+label{display:grid;gap:5px}
+select{background:white;border:1px solid #bdcad6;color:inherit;border-radius:8px;font:15px system-ui;padding:10px;max-width:100%}
+section,aside{background:white;border:1px solid #dae3ea;border-radius:14px;padding:22px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(295px,1fr);gap:18px;align-items:start;margin-top:18px}
+p,footer{color:#526679;font-size:14px;margin-top:6px}
+#status{background:#fff4e5;border-left:5px solid #bc570b}
+#status.ok{background:#e4f7ef;border-left-color:#167057}
+#status h2{font-size:22px}
+article{border-top:1px solid #e1e8ee;padding:16px 0 0;margin-top:16px}
+blockquote{margin:10px 0 0;padding:12px 16px;background:#f4f7fa;border-left:3px solid #7398ad;font:17px/1.55 Georgia,serif;overflow-wrap:anywhere}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li{font-size:14px;border-top:1px solid #e8edf2;padding:9px 0;flex-wrap:wrap}
+b{font-size:12px;border-radius:6px;padding:3px 8px;color:#48596a;background:#eef2f5}
+.pass{background:#ddf5ec;color:#10634c}.fail{background:#ffebdf;color:#993811}
+footer{padding:10px 0 32px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.top{display:grid;grid-template-columns:100%;margin-top:18px}main,nav{padding:0 14px}section,aside{padding:16px}nav small{font-size:10px}.row{flex-wrap:wrap}}
+</style>
+<header><nav>BellProof <small>Historical replay</small></nav></header>
+<main>
+<div class="top"><div><h1>Verification report</h1><p id="meta"></p></div>
+<label>Test proposal<select id="cases"></select></label></div>
+<section id="status" aria-live="polite"></section>
+<div class="grid">
+<section><h2>Proposed rules and quotations</h2><p>A matching quote can still describe a different grade.</p><div id="quotes"></div></section>
+<aside><h2>Verification checks</h2><ul id="checks"></ul><p id="header"></p></aside>
+</div>
+<footer>Offline demonstration with constructed proposals. No current school guidance. Every proposal needs administrator review before publication.</footer>
+</main>
+<script>
+const rows = /*REPORT_DATA*/
+const byId = id => document.getElementById(id)
+const labels = {input:'Source pages',schema:'Proposal format',identity:'Circular number in text',date:'Issue date in text',header:'Issuing header',quotation:'Exact quotations',overlap:'No duplicate grades',citation:'Reference in quotation',directive:'Source interpretation',scope:'Grade coverage',mode:'Attendance mode',reference:'Inherited circular number',support:'Passage supports rule'}
+const modes = {online_only:'Online only',in_person:'In person',inherit:'Follow circular',hybrid_where_feasible:'Hybrid where feasible'}
+const describe = item => item ? modes[item.mode] + (item.ref ? ' ' + item.ref : '') + ' \u00b7 Page ' + item.page : 'No rule'
+function add(parent, tag, text, style) {
+  const node = document.createElement(tag)
+  if (text) node.textContent = text
+  if (style) node.className = style
+  parent.append(node)
+  return node
+}
+const select = byId('cases')
+rows.forEach(({name}, i) => select.add(new Option(name.replace('/', ' \u00b7 '), i)))
+function grouped(findings) {
+  const groups = new Map()
+  for (const f of findings) {
+    const key = 'expected' in f ? JSON.stringify([f.code, f.expected, f.proposed]) : f
+    if (!groups.has(key)) groups.set(key, { ...f, grades: [] })
+    if (f.grade) groups.get(key).grades.push(f.grade)
+  }
+  return groups.values()
+}
+function render() {
+  const {origin,report:r} = rows[select.selectedIndex]
+  const ok = r.status === 'VERIFIED_FOR_REVIEW'
+  byId('meta').textContent = 'Circular ' + r.circularId + ' \u00b7 ' + r.date + ' \u00b7 ' + ({pdf:'Original PDF',excerpt:'Source excerpt',synthetic:'Synthetic example'})[origin]
+  const status = byId('status')
+  status.replaceChildren()
+  status.className = ok ? 'ok' : ''
+  add(status,'h2',ok ? 'Ready for administrator review' : 'Review required')
+  if (ok) add(status,'p','The proposal passed the automated checks. Compare it with the original circular before approval.')
+  for (const f of grouped(r.findings)) {
+    const card = add(status,'article')
+    add(card,'h3',f.grades.length > 1 ? 'Grades ' + f.grades.join(', ') : f.message)
+    if (f.grades.length > 1) add(card,'p',({
+      EXTRA_GRADE:'The source does not include these grades.',
+      MISSING_GRADE:'The proposal omits these grades.',
+      WRONG_MODE:'The attendance mode differs from the source.',
+      WRONG_REFERENCE:'The proposal cites a different circular.',
+      WRONG_PASSAGE:'The cited passage does not support these grades.'
+    })[f.code])
+    if ('expected' in f) {
+      add(card,'p','Source: ' + describe(f.expected) + '   /   Proposal: ' + describe(f.proposed))
+      if (f.expected) add(card,'blockquote',f.expected.excerpt)
+    } else if (f.page) add(card,'p',(f.rule ? 'Rule ' + f.rule + ' \u00b7 ' : '') + 'Page ' + f.page)
+  }
+  const quotes = byId('quotes')
+  quotes.replaceChildren()
+  for (const rule of r.evidence) {
+    const part = add(quotes,'article')
+    add(part,'h3','Grades ' + rule.grades.join(', '))
+    add(part,'p',describe(rule))
+    add(part,'blockquote',rule.quote || 'No matching passage on this page.')
+  }
+  const checks = byId('checks')
+  checks.replaceChildren()
+  for (const [key,value] of Object.entries(r.checks)) {
+    const li = add(checks,'li',labels[key])
+    add(li,'b',({pass:'Pass',fail:'Failed',not_checked:'Not checked',not_applicable:'N/A'})[value],value)
+  }
+  byId('header').textContent = r.header ? (r.header.supplied ? 'Manually supplied header' : 'Parsed header') + ' \u00b7 ' + r.header.id + ' \u00b7 ' + r.header.date : 'No recognized issuing header.'
+}
+select.value = String(rows.findIndex(row => row.name === '1054/added X'))
+select.onchange = render
+render()
+</script>
+</html>
