@@ -1,11 +1,29 @@
 import express from 'express';
 import { CognitoJwtVerifier } from 'aws-jwt-verify';
+import { SimpleJwksCache } from 'aws-jwt-verify/jwk';
 
 // Roles come exclusively from a Cognito access token for this user pool and app client.
 export function createCognitoIdentity({ userPoolId, clientId, verifier }) {
   if (!userPoolId || !clientId) throw new Error('Set COGNITO_USER_POOL_ID and COGNITO_CLIENT_ID.');
   const tokens =
-    verifier ?? CognitoJwtVerifier.create({ userPoolId, clientId, tokenUse: 'access' });
+    verifier ??
+    CognitoJwtVerifier.create(
+      { userPoolId, clientId, tokenUse: 'access' },
+      {
+        jwksCache: new SimpleJwksCache({
+          fetcher: {
+            async fetch(uri) {
+              const response = await globalThis.fetch(uri, {
+                signal: AbortSignal.timeout(8000),
+                redirect: 'error',
+              });
+              if (!response.ok) throw new Error('Could not load Cognito public signing keys.');
+              return response.arrayBuffer();
+            },
+          },
+        }),
+      },
+    );
   const router = express.Router();
   router.use(async (req, res, next) => {
     res.set('Cache-Control', 'no-store');

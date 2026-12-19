@@ -7,11 +7,13 @@ The local app uses SQLite accounts by default. Set the cloud auth variables belo
 Use a deployment principal authorized for the Cognito resources and the CloudFormation stack. Choose a unique lowercase hosted domain prefix.
 
 ```bash
-aws cloudformation deploy \
+aws cloudformation create-stack \
   --profile bellproof-deploy --region us-east-1 \
-  --template-file infra/cognito.yaml --stack-name bellproof-auth-candidate \
-  --parameter-overrides HostedLoginPrefix=YOUR-UNIQUE-PREFIX \
-  --tags Project=BellProof Stage=candidate
+  --template-body file://infra/cognito.yaml --stack-name bellproof-auth-candidate \
+  --parameters ParameterKey=HostedLoginPrefix,ParameterValue=YOUR-UNIQUE-PREFIX \
+  --tags Key=Project,Value=BellProof Key=Stage,Value=candidate
+aws cloudformation wait stack-create-complete \
+  --profile bellproof-deploy --region us-east-1 --stack-name bellproof-auth-candidate
 aws cloudformation describe-stacks \
   --profile bellproof-deploy --region us-east-1 \
   --stack-name bellproof-auth-candidate --query 'Stacks[0].Outputs'

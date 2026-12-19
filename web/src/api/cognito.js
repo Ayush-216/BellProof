@@ -27,7 +27,7 @@ function client() {
       authorization_endpoint: new window.URL('/oauth2/authorize', domain).href,
       token_endpoint: new window.URL('/oauth2/token', domain).href,
       revocation_endpoint: new window.URL('/oauth2/revoke', domain).href,
-      jwks_uri: new window.URL('/.well-known/jwks.json', issuer).href,
+      jwks_uri: issuer.replace(/\/$/, '') + '/.well-known/jwks.json',
     },
   });
   return manager;
