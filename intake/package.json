@@ -1,0 +1,16 @@
+{
+  "name": "bellproof-intake",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.2.108",
+    "zod": "^4.0.0"
+  }
+}

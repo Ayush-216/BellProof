@@ -1,0 +1,58 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../api/client.js';
+import { MOCK_BOARDS, MOCK_PREVIEWS } from '../api/mockData.js';
+import AdminPage from './AdminPage.jsx';
+
+vi.mock('../api/client.js', () => ({
+  api: {
+    preview: vi.fn(),
+    publish: vi.fn(),
+    reset: vi.fn(),
+  },
+}));
+
+function renderAdmin() {
+  const context = {
+    board: {
+      ...structuredClone(MOCK_BOARDS['1056']),
+      revision: 2,
+    },
+    loading: false,
+    loadError: null,
+    refresh: vi.fn(),
+    applyBoard: vi.fn(),
+    history: [],
+  };
+  return render(
+    <MemoryRouter initialEntries={['/admin']}>
+      <Routes>
+        <Route element={<Outlet context={context} />}>
+          <Route path="/admin" element={<AdminPage />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('AdminPage', () => {
+  it('marks a preview stale immediately when its base revision is behind', async () => {
+    api.preview.mockResolvedValue({
+      ...structuredClone(MOCK_PREVIEWS['1071']),
+      baseRevision: 1,
+    });
+    renderAdmin();
+
+    await userEvent.click(screen.getByRole('button', { name: /circular 1071/i }));
+
+    expect(await screen.findByText('STALE — DO NOT PUBLISH')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /press and hold to publish/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /refresh and preview again/i })).toBeEnabled();
+  });
+});
