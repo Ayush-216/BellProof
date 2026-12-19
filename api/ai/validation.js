@@ -39,7 +39,8 @@ function containsId(text, id) {
   return new RegExp('\\b' + id + '\\b').test(text)
 }
 
-export function validateProposal(value, pages) {
+// Evidence-only baseline for offline comparison. Inference must use validateProposal.
+export function validateEvidence(value, pages) {
   const parsed = proposalSchema.safeParse(value)
   if (!parsed.success) throw reviewError('Invalid policy fields.')
   const result = parsed.data
@@ -67,6 +68,11 @@ export function validateProposal(value, pages) {
       seen.add(grade)
     }
   }
+  return result
+}
+
+export function validateProposal(value, pages) {
+  const result = validateEvidence(value, pages)
   verifySemantics(result, pages, reason => { throw reviewError('Semantic review: ' + reason + '.') })
   return result
 }

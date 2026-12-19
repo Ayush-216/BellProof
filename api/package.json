@@ -10,6 +10,7 @@
     "dev": "node --watch server.js",
     "start": "node server.js",
     "test": "node --test",
+    "ai:benchmark": "node ai/benchmark/run.js",
     "ai:verify": "node ai/verify.js"
   },
   "dependencies": {
