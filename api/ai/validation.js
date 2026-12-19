@@ -71,8 +71,21 @@ export function validateEvidence(value, pages) {
   return result
 }
 
+// Match only an issuing header at the start of page one. A later citation can
+// contain another perfectly real number and date, so presence alone is weak.
+function verifyHeader(result, pages) {
+  const text = pages.find(p => p.page === 1)?.text
+  if (!text) return
+  const match = /^(?:verified source header:\s*|government\b.{0,220}?\s+)?(?:circular\s+(?:no\.?\s*)?|no\.\s*)(?:[\w.()/-]*\/)?(\d{1,12})\s+(?:circular\s+)?dated:?\s*(\d{4}-\d{2}-\d{2}|\d{2}[./-]\d{2}[./-]\d{4})\b/i.exec(text)
+  if (!match) return
+  const [, id, date] = match
+  const iso = date[4] === '-' ? date : date.split(/[./-]/).reverse().join('-')
+  if (result.id !== id || result.date !== iso) throw reviewError('Issuing header disagrees with circular number or date.')
+}
+
 export function validateProposal(value, pages) {
   const result = validateEvidence(value, pages)
+  verifyHeader(result, pages)
   verifySemantics(result, pages, reason => { throw reviewError('Semantic review: ' + reason + '.') })
   return result
 }

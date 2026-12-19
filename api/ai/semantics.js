@@ -3,7 +3,8 @@
 const grades = Array.from({ length: 12 }, (_, i) => i + 1)
 const roman = 'I II III IV V VI VII VIII IX X XI XII'.split(' ')
 const label = String.raw`(?:class(?:es)?|grades?)`
-const number = String.raw`(?:[ivx]+|\d+)\b`
+const words = 'one two three four five six seven eight nine ten eleven twelve'.split(' ')
+const number = String.raw`(?:[ivx]+|\d+|${words.join('|')})\b`
 const start = new RegExp(String.raw`\b(?:(up\s*to|nursery\s+to)\s+(?:${label}\s+)?|${label}\s+(?:(up\s*to)\s+|from\s+)?)(?=${number})`, 'i')
 const item = new RegExp(String.raw`^(${number})(?:\s*(?:-|to\b|through\b)\s*(?:${label}\s+)?(${number}))?`, 'i')
 const separator = new RegExp(String.raw`^\s*(?:,\s*(?:and\b)?|&|and\b)\s*(?:${label}\s+)?(?=${number})`, 'i')
@@ -16,7 +17,7 @@ const continuation = /\b(?:follow(?:s|ing)?|continu\w*|remain(?:s)?|as per|in ac
 const reference = /\b(?:circular|order)\s*(?:no\.?\s*)?(?:[\w.()/-]*\/)?(\d{1,12})\b/gi
 
 function grade(token, reject) {
-  const value = Number(token) || roman.indexOf(token.toUpperCase()) + 1
+  const value = Number(token) || words.indexOf(token.toLowerCase()) + 1 || roman.indexOf(token.toUpperCase()) + 1
   if (!grades.includes(value)) reject('unsupported grade')
   return value
 }

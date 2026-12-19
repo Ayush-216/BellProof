@@ -97,3 +97,16 @@ test('ambiguous trailing exceptions and conditional online classes cannot become
     'Grades I-V and above will study online.'
   ]) assert.throws(() => check(line, [rule(lower, line)]), review)
 })
+
+test('a real citation cannot replace the issuing header ID or date', () => {
+  const source = 'GOVERNMENT OF DELHI No.DE.23(28)/Sch.Br./2025/87 CIRCULAR Dated: 09.12.2025 ' +
+    'Grades seven to nine follow Circular 82 dated 01.12.2025.'
+  const data = preparePages([{ page: 1, text: source }])
+  const value = { id: '87', date: '2025-12-09', rules: [
+    rule([7, 8, 9], 'Grades seven to nine follow Circular 82 dated 01.12.2025.', 'inherit', '82')
+  ] }
+  assert.doesNotThrow(() => validateProposal(value, data))
+  assert.throws(() => validateProposal({ ...value, date: '2025-12-01' }, data), /Issuing header/)
+  const other = pages(online + ' Previous circular 71 dated 13.12.2025.')
+  assert.throws(() => validateProposal({ ...document([rule(lower, online)]), id: '71' }, other), /Issuing header/)
+})

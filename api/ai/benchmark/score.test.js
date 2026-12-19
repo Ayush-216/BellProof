@@ -32,3 +32,9 @@ test('benchmark preserves case labels, identifies the misleading evidence and re
   assert.equal(misleading.semantic.accepted, false)
   assert.throws(() => evaluate([rows[0], rows[0]]), /duplicate/)
 })
+
+test('same fixed proposals expose neither a false acceptance nor a false review after repairs', async () => {
+  const report = evaluate(await cases())
+  assert.deepEqual(report.semantic.falseAcceptance, rate(0, 33))
+  assert.deepEqual(report.semantic.falseReview, rate(0, 10))
+})
