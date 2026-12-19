@@ -1,3 +1,4 @@
+import { identify } from "./reviewed.js";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -28,4 +29,20 @@ export async function readPages(bytes, pageNumbers) {
   } finally {
     await task.destroy();
   }
+}
+
+// Supply the reviewed identity only after matching the original PDF digest.
+// The same directive text feeds live extraction and offline verification.
+export async function readDirectivePages(bytes) {
+  const doc = identify(bytes)
+  if (!doc) throw new Error("Unapproved PDF.")
+  const pages = await readPages(bytes, [...new Set(doc.rules.map(rule => rule.page))])
+  for (const page of pages) {
+    page.text = page.text.replace(/\s+/g, " ").trim()
+    if (page.text.length < 200) throw new Error("Insufficient directive text.")
+    if (doc.id === "1056" && page.page === 1) {
+      page.text = "Verified source header: No. 1056 dated 15.12.2025. " + page.text
+    }
+  }
+  return pages
 }

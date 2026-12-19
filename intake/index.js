@@ -18,8 +18,8 @@ export async function extract({ bytes, inferRules } = {}) {
   const snapshot = Buffer.from(bytes);
   let pages;
   try {
-    const { readPages } = await import("./pages.js");
-    pages = await readPages(snapshot, [...new Set(document.rules.map((rule) => rule.page))]);
+    const { readDirectivePages } = await import("./pages.js");
+    pages = await readDirectivePages(snapshot);
   } catch {
     return reject("PDF page text could not be extracted.");
   }
@@ -33,7 +33,7 @@ export async function extract({ bytes, inferRules } = {}) {
     const proposal = await Promise.race([inferRules({ pages: structuredClone(pages) }), deadline]);
     const issue = verifyProposal(proposal, document, pages);
     if (issue) return reject(issue);
-    return { document: { ...document, method: "bedrock", rules: structuredClone(proposal.rules) }, issues: [] };
+    return { document: { ...document, method: "model", rules: structuredClone(proposal.rules) }, issues: [] };
   } catch (error) {
     const timedOut = /time.?out|timed out|abort/i.test(String(error));
     return reject(timedOut ? "Model extraction timed out." : "Model extraction failed.");

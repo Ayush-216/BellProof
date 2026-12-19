@@ -27,7 +27,7 @@ for (const expected of examples) {
     assert.equal(seen.length, 1);
     assert.equal(seen[0].page, 1);
     assert.match(seen[0].text, /DIRECTORATE OF EDUCATION/);
-    assert.deepEqual(result, { document: { ...expected, method: "bedrock" }, issues: [] });
+    assert.deepEqual(result, { document: { ...expected, method: "model" }, issues: [] });
   });
 }
 
@@ -70,7 +70,7 @@ test("exact page excerpt must preserve hybrid feasibility", async () => {
       proposal.rules[0].note = includeCondition ? excerpt : excerpt.split(" (wherever")[0];
       return proposal;
     } });
-    if (includeCondition) assert.equal(result.document?.method, "bedrock");
+    if (includeCondition) assert.equal(result.document?.method, "model");
     else assert.equal(result.document, null);
   }
 });

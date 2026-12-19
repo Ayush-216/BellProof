@@ -12,3 +12,5 @@ export function identify(bytes) {
   const id = approvedIds.get(createHash("sha256").update(bytes).digest("hex"));
   return structuredClone(documents.find((document) => document.id === id));
 }
+
+export const directiveIds = Object.freeze([...approvedIds.values()]);
