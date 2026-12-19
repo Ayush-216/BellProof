@@ -53,3 +53,85 @@ test('shared ancestor is not a cycle and follows both amendments', () => {
   assert.equal(first(docs).mode, 'online_only')
   assert.deepEqual(first(docs).evidence.map(e => e.id), ['SYN-B', 'SYN-C', 'SYN-A'])
 })
+
+test('missing or out-of-scope references never fall back to an unrelated rule', () => {
+  const docs = [doc('SYN-old', [campus], '2025-11-01'), doc('SYN-new', [inherit('SYN-ref')])]
+  assert.equal(first(docs).mode, 'needs_review')
+  docs.push(doc('SYN-ref', [rule('online_only', [2])], '2025-12-01'))
+  assert.equal(first(docs).mode, 'needs_review')
+  assert.deepEqual(first(docs).evidence.map(e => e.id), ['SYN-new', 'SYN-ref'])
+})
+
+test('novel partial amendment retains unaffected grades and excludes future duplicates', () => {
+  const original = doc('SYN-original', [rule('in_person', [1, 2, 3])], '2025-12-31')
+  const amendment = doc('SYN-amendment', [rule('online_only', [2])])
+  const future = doc(original.id, [online], '2026-01-02')
+  const docs = [future, original, amendment]
+  assert.deepEqual(resolveBoard(docs, day).decisions.slice(0, 3).map(d => d.mode),
+    ['in_person', 'online_only', 'in_person'])
+  assert.deepEqual(resolveBoard(docs, '2025-12-30'), resolveBoard([], '2025-12-30'))
+  assert.equal(resolveBoard(docs, '2025-12-31').decisions[1].mode, 'in_person')
+})
+
+test('forward links fail even when the target is available by query time', () => {
+  const docs = [doc('SYN-A', [inherit('SYN-B')]),
+    doc('SYN-B', [inherit('SYN-C')], '2025-11-01'), doc('SYN-C', [online], '2025-12-01')]
+  assert.match(first(docs).reason, /later/)
+  assert.equal(first(docs).mode, 'needs_review')
+  assert.equal(first([doc('SYN-A', [inherit('SYN-D')]),
+    doc('SYN-D', [campus], '2026-01-02')]).mode, 'needs_review')
+})
+
+test('deep chains use an explicit stack and preserve every page and note', () => {
+  const docs = Array.from({ length: 12000 }, (_, i) =>
+    doc('SYN-' + i, [i ? inherit('SYN-' + (i - 1)) : online]))
+  const result = first(docs)
+  assert.equal(result.mode, 'online_only')
+  assert.deepEqual(result.evidence, docs.reverse().map(({ id, rules: [r] }) =>
+    ({ id, page: r.page, note: r.note })))
+})
+
+test('independent calls preserve input and return fresh data in stable order', () => {
+  const docs = [doc('SYN-X', [online, rule('in_person', [2])]),
+    doc('SYN-Y', [{ ...online, note: 'Second source' }])]
+  const original = structuredClone(docs)
+  const board = resolveBoard(docs, day)
+  const shuffled = docs.toReversed().map(d => ({ ...d, rules: d.rules.toReversed() }))
+  assert.deepEqual(resolveBoard(shuffled, day), board)
+  resolveBoard(docs, '2025-01-01')
+  assert.deepEqual(resolveBoard([...docs, ...shuffled], day), board)
+  board.decisions[0].evidence[0].note = 'Edited'
+  assert.deepEqual(docs, original)
+  assert.notDeepEqual(resolveBoard(docs, day), board)
+})
+
+test('no documents means review for every grade without invented citations', () => {
+  const board = resolveBoard([], day)
+  assert.equal(board.decisions.length, 12)
+  for (const d of board.decisions) {
+    assert.equal(d.mode, 'needs_review')
+    assert.deepEqual(d.evidence, [])
+  }
+})
+
+for (const [name, patch] of Object.entries({
+  zero: { grades: [0] }, high: { grades: [13] }, fractional: { grades: [2.5] },
+  coercion: { grades: ['1'] }, empty: { grades: [] }, mode: { mode: 'needs_review' },
+  ref: { mode: 'inherit' }, blank: { mode: 'inherit', ref: ' ' },
+  page: { page: 0 }, note: { note: undefined }
+})) {
+  test('invalid rule: ' + name, () => {
+    assert.throws(() => first([doc('SYN-invalid', [{ ...online, ...patch }])]), TypeError)
+  })
+}
+
+test('reject invalid calendar dates, IDs, document lists and rule arrays', () => {
+  for (const date of ['2025-02-29', '2026-1-01', '2025-13-01', null]) {
+    assert.throws(() => resolveBoard([], date), TypeError)
+    assert.throws(() => first([doc('SYN-invalid', [], date)]), TypeError)
+  }
+  for (const docs of [null, {}, [null], [doc(2, [])], [doc('SYN-invalid', {})]]) {
+    assert.throws(() => first(docs), TypeError)
+  }
+  assert.doesNotThrow(() => resolveBoard([], '2024-02-29'))
+})
