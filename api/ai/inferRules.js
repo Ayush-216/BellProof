@@ -19,7 +19,7 @@ reference number for inherit. Use the school directive rather than a quoted back
 Return an empty rules array if unresolved. Never decide what a specific child should do.`
 
 export function configuredInference({
-  env = process.env, client, request = fetch, onAttempt = () => {}, onUsage = () => {}, timeoutMs = 20000
+  env = process.env, client, request = fetch, onAttempt = () => {}, onUsage = () => {}, timeoutMs = 20000, totalTimeoutMs = 28000
 } = {}) {
   const mode = env.AI_MODE ?? 'reviewed'
   if (mode === 'reviewed') return undefined
@@ -34,20 +34,22 @@ export function configuredInference({
   const cache = new Map()
   let calls = 0
 
-  function begin(provider) {
+  function begin(provider, deadline) {
+    if (deadline.aborted) throw reviewError('Inference timeout.')
     if (calls >= 10) throw reviewError('Session inference limit reached.')
     calls++
     onAttempt(provider)
-    return AbortSignal.timeout(timeoutMs)
+    return AbortSignal.any([deadline, AbortSignal.timeout(timeoutMs)])
   }
 
   async function extract(pages) {
+    const deadline = AbortSignal.timeout(totalTimeoutMs)
     const fromGemini = async () => {
-      const text = await gemini({ pages, instructions, signal: begin('gemini'), onUsage })
+      const text = await gemini({ pages, instructions, signal: begin('gemini', deadline), onUsage })
       return parse(text, pages, 'Gemini')
     }
     if (!runtime) return fromGemini()
-    const signal = begin('bedrock')
+    const signal = begin('bedrock', deadline)
     const command = new ConverseCommand({
       modelId,
       system: [{ text: instructions }],
@@ -81,10 +83,10 @@ export function configuredInference({
     } catch {
       throw reviewError(provider + ' returned invalid JSON.')
     }
-    return validateWithReport(value, pages)
+    return { ...validateWithReport(value, pages), provider: provider.toLowerCase() }
   }
 
-  return async function inferRules({ pages: input, withReport = false }) {
+  return async function inferRules({ pages: input, withReport = false, withProvider = false }) {
     const pages = preparePages(input)
     const key = JSON.stringify(pages)
     if (!cache.has(key)) {
@@ -94,6 +96,8 @@ export function configuredInference({
       }))
     }
     const result = await cache.get(key)
-    return structuredClone(withReport ? result : result.proposal)
+    if (!withReport) return structuredClone(result.proposal)
+    const { proposal, report, provider } = result
+    return structuredClone(withProvider ? result : { proposal, report })
   }
 }

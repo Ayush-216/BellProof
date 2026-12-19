@@ -27,3 +27,5 @@ Use `inspectProposal(candidate, pages)` from `validation.js` for an existing can
 - `findings` include a stable code, check, readable message and relevant grade, page or rule. For grade differences compare expected and proposed values. An absent rule is null. Expected excerpts are limited to 450 characters.
 
 Keep reports in the admin workflow because they include document text. Render text as plain text. The source parser recognizes a limited set of English directives. A checked reference identifies the cited number only. Resolving its policy history belongs to the separate policy engine.
+
+The server intake adapter in intake.js adds checks.intake after the final historical evidence check. A failed check sets REVIEW_REQUIRED and appends INTAKE_REJECTED. Use document.method for the actual provider. See [intake instructions](../../intake/README.md#server-intake).

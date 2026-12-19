@@ -40,12 +40,21 @@ The issuing authority is the Delhi Directorate of Education, School Branch. Each
 | [1056 · 15 Dec 2025](https://edudel.nic.in/upload/upload_2025_26/1056_dt_15122025.pdf) | Nursery through V move online, represented as I–V in this replay. Other classes follow 1054, including X and XII whose prior mode remains unresolved. | [Page 1](./evidence/1056-page-1.jpg) |
 | [1071 · 24 Dec 2025](https://edudel.nic.in/upload/upload_2025_26/1071_dt_24122025.PDF) | Hybrid through V where feasible. VI–IX and XI return to campus. X and XII continue physical attendance. | [Page 1](./evidence/1071-page-1.jpg) |
 
-## Optional inference
+## Server intake
 
-Pass Ayush's server-side `inferRules` function as the third field of the options object. Intake calls it with `{ pages: [{ page: 1, text }] }` after identifying the original bytes. The reviewed rules for all three originals cite page 1. Sending just the directive keeps the longer GRAP enclosures out of the model input. An example from 1056, with whitespace collapsed, is “However, rest of the classes will continue to be conducted as per directions issued vide Circular No. DE.23(28)/Sch.Br./2025/1054 dated 13.12.2025.”
+Create one intake adapter per server in the API process. The API loads its environment before constructing the adapter. These examples use paths relative to api/server.js.
 
-The callback returns `{ id, date, rules }`. Intake compares grade coverage, mode, referenced ID and cited page to the reviewed record. An evidence note must match the reviewed paraphrase or contain a checked directive excerpt from that page with the relevant conditions. Equivalent free-form wording can require manual review. Rules may be split or reordered if coverage and evidence still agree. Intake supplies the trusted URL.
+```js
+import { createIntake } from './ai/intake.js'
+const ingest = createIntake()
+const sample = await ingest({ sampleId: '1056' })
+const upload = await ingest({ bytes: pdfBuffer })
+```
 
-In production wiring, pass the real Bedrock adapter for callback mode. A validated callback result carries `method: "bedrock"`; tests inject a stub to exercise that contract. An invalid proposal, callback failure, or 30-second wait limit yields a review issue. The adapter owns cancellation of its AWS request.
+Pass exactly one approved sample ID (string) or PDF Buffer. Both paths require the original bytes. Only the three historical circulars are accepted. The verified header for 1056 is added after digest verification because its text layer garbles the circular number. No OCR is performed.
 
-PDF.js reads the embedded text layer. The 1056 layer garbles its own circular number, so Ayush's literal-ID check can reject this PDF in live mode. Use the explicitly selected reviewed mode for the offline demo. Unknown, re-scanned or re-saved files require review even when visually identical. This package performs no OCR. The test suite measures fixture and callback behavior only; no live AWS extraction or model accuracy has been measured.
+The result contains document, issues and report. A null document or any issues must block a draft. Keep reports in the administrator workflow. Reviewed mode returns a reviewed_fixture document with no AI report. The model path records the provider that produced the validated proposal, including fallback and cache hits. Failed extraction never silently chooses a reviewed answer.
+
+The low-level extract callback still takes { pages } and returns { id, date, rules }. Intake compares grades, modes, references and evidence against the reviewed source and supplies the trusted URL. Its generic callback label is model. The API wrapper sets the actual provider and retains findings. Provider attempts share a 28-second budget inside the 30-second intake timeout. File reading and parsing are separate.
+
+Run `npm run ai:verify --workspace api` from the repository root for offline PDF checks. Append `-- --live 1054 1056 1071` only when configured to send public directives to the selected provider. Test suites use simulated providers.
