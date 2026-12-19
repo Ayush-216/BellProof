@@ -1,4 +1,5 @@
 import express from 'express'
+import { createAdminRoutes, apiError } from './admin.js'
 import helmet from 'helmet'
 import { authorize } from './middleware/authorize.js'
 
@@ -6,10 +7,16 @@ function unavailable(req, res) {
   res.status(501).json({ code: 'NOT_IMPLEMENTED', message: 'This operation is not enabled yet.' })
 }
 
-export function createApp({ readBoard, source, adminRoutes = {} }) {
+export function createApp({
+  store, ingest, readBoard = store?.readBoard, source = 'sqlite',
+  adminRoutes = store ? createAdminRoutes({ store, ingest }) : {}
+}) {
   const app = express()
   app.use(helmet())
   app.disable('etag')
+
+  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
+  app.get('/api/history', authorize('history'), adminRoutes.history ?? unavailable)
 
   app.get('/api/board', authorize('read'), async (req, res) => {
     const board = await readBoard()
@@ -25,14 +32,7 @@ export function createApp({ readBoard, source, adminRoutes = {} }) {
     res.status(404).json({ code: 'NOT_FOUND', message: 'Unknown API route.' })
   })
 
-  app.use((error, req, res, next) => {
-    if (res.headersSent) return next(error)
-    console.error('Request failed:', error.message)
-    res.status(500).json({
-      code: 'INTERNAL_ERROR',
-      message: 'Could not process the request.'
-    })
-  })
+  app.use(apiError)
 
   return app
 }

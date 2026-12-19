@@ -45,11 +45,11 @@ export function geminiProvider(env, request) {
           }
         })
       })
-      if (!response.ok) throw reviewError('Gemini HTTP ' + response.status + '.')
+      if (!response.ok) throw reviewError('Gemini HTTP ' + response.status + '.', [408, 504].includes(response.status) ? 'timeout' : 'unavailable')
       data = await response.json()
     } catch (error) {
       if (error.code === 'REVIEW_REQUIRED') throw error
-      throw reviewError(signal.aborted ? 'Gemini timeout.' : 'Gemini request failed.')
+      throw reviewError(signal.aborted ? 'Gemini timeout.' : 'Gemini request failed.', signal.aborted ? 'timeout' : 'unavailable')
     }
     const usage = data?.usageMetadata
     onUsage({ inputTokens: usage?.promptTokenCount, outputTokens: usage?.candidatesTokenCount })

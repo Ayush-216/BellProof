@@ -35,8 +35,8 @@ export function configuredInference({
   let calls = 0
 
   function begin(provider, deadline) {
-    if (deadline.aborted) throw reviewError('Inference timeout.')
-    if (calls >= 10) throw reviewError('Session inference limit reached.')
+    if (deadline.aborted) throw reviewError('Inference timeout.', 'timeout')
+    if (calls >= 10) throw reviewError('Session inference limit reached.', 'unavailable')
     calls++
     onAttempt(provider)
     return AbortSignal.any([deadline, AbortSignal.timeout(timeoutMs)])
@@ -65,7 +65,7 @@ export function configuredInference({
         'CredentialsProviderError', 'ModelNotReadyException', 'TimeoutError'].includes(reason) ||
         (reason === 'ValidationException' && error.message === 'Operation not allowed')
       if (gemini && unavailable) return fromGemini()
-      throw reviewError('Bedrock call failed (' + reason + '). Check access, region and model.')
+      throw reviewError('Bedrock call failed (' + reason + '). Check access, region and model.', signal.aborted || reason === 'TimeoutError' ? 'timeout' : 'unavailable')
     }
     const { inputTokens, outputTokens } = response.usage ?? {}
     onUsage({ inputTokens, outputTokens })

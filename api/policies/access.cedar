@@ -8,6 +8,6 @@ permit (
 
 permit (
     principal == Role::"admin",
-    action in [Action::"preview", Action::"publish", Action::"reset"],
+    action in [Action::"preview", Action::"publish", Action::"reset", Action::"history"],
     resource == Board::"delhi"
 );

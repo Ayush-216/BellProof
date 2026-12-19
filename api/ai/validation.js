@@ -20,8 +20,8 @@ const proposalSchema = z.strictObject({
   })).min(1).max(12)
 })
 
-export function reviewError(message) {
-  return Object.assign(new Error(message), { code: 'REVIEW_REQUIRED' })
+export function reviewError(message, failure) {
+  return Object.assign(new Error(message), { code: 'REVIEW_REQUIRED', failure })
 }
 
 export function preparePages(input) {

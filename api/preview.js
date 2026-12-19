@@ -9,10 +9,10 @@ export function createPreview({ store, ingest = createIntake() }) {
     const current = store.readBoard()
     const baseRevision = current.revision
     const history = store.documentsAt(baseRevision)
-    const { document, issues, report } = await ingest({ sampleId, bytes })
+    const { document, issues, report, failure } = await ingest({ sampleId, bytes })
 
     if (!document || issues.length || (report && report.status !== 'VERIFIED_FOR_REVIEW')) {
-      const error = reviewError(issues[0] || 'Document requires review before publication.')
+      const error = reviewError(issues[0] || 'Document requires review before publication.', failure)
       if (report) Object.defineProperty(error, 'report', { value: report })
       throw error
     }

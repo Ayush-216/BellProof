@@ -17,7 +17,7 @@ export function createIntake(options = {}) {
       try {
         bytes = await sampleBytes(sampleId)
       } catch {
-        return { document: null, issues: ['Sample PDF unavailable or changed.'], report: null }
+        return { document: null, failure: 'unavailable', issues: ['Sample PDF unavailable or changed.'], report: null }
       }
     }
     if (!infer) return { ...await extract({ bytes }), report: null }

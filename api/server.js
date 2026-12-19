@@ -8,7 +8,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 }
 
 const store = openStore(process.env.DATABASE_PATH)
-const app = createApp({ readBoard: store.readBoard, source: 'sqlite' })
+const app = createApp({ store })
 
 const server = app.listen(port, '127.0.0.1', () => {
   console.log(`BellProof historical board: http://127.0.0.1:${port}/api/board`)

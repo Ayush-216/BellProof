@@ -1,13 +1,15 @@
 import { identify } from "./reviewed.js";
 import { verifyProposal } from "./validate.js";
 
-function reject(reason) {
-  return { document: null, issues: [reason] };
+export const maxPdfBytes = 15 * 1024 * 1024;
+
+function reject(reason, failure) {
+  return { document: null, issues: [reason], ...(failure ? { failure } : {}) };
 }
 
 export async function extract({ bytes, inferRules } = {}) {
   if (!Buffer.isBuffer(bytes) || !bytes.length) return reject("Expected a nonempty PDF Buffer.");
-  if (bytes.length > 15 * 1024 * 1024) return reject("PDF exceeds the 15 MiB limit.");
+  if (bytes.length > maxPdfBytes) return reject("PDF exceeds the 15 MiB limit.");
   if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-") return reject("Invalid PDF signature.");
   const document = identify(bytes);
   if (!document) return reject("PDF bytes do not match an approved historical circular.");
@@ -36,7 +38,7 @@ export async function extract({ bytes, inferRules } = {}) {
     return { document: { ...document, method: "model", rules: structuredClone(proposal.rules) }, issues: [] };
   } catch (error) {
     const timedOut = /time.?out|timed out|abort/i.test(String(error));
-    return reject(timedOut ? "Model extraction timed out." : "Model extraction failed.");
+    return reject(timedOut ? "Model extraction timed out." : "Model extraction failed.", timedOut ? "timeout" : error?.failure);
   } finally {
     clearTimeout(timer);
   }
