@@ -4,7 +4,7 @@ import test from "node:test";
 import { extract } from "../index.js";
 import { verifyProposal } from "../validate.js";
 
-const examples = JSON.parse(await readFile(new URL("../../handoff/examples/documents.json", import.meta.url)));
+const examples = JSON.parse(await readFile(new URL("../../data/fixtures/documents.json", import.meta.url)));
 const pdf = (id) => readFile(new URL(`../../data/${id}.pdf`, import.meta.url));
 const proposalFor = ({ id, date, rules }) => structuredClone({ id, date, rules });
 

@@ -2,7 +2,7 @@
 
 Parent and admin dashboards for the BellProof historical replay
 (Delhi, December 2025). Owned by Sourabh on `feat/web`. This module talks
-to the API only through the frozen contract in `handoff/examples/`. In
+to the API only through the frozen contract in `data/fixtures/`. In
 live mode it contains no policy logic of its own; Ayush's API and
 Rishabh's engine remain authoritative.
 

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolveBoard, diffBoards } from '../index.js'
 
 const read = path => JSON.parse(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'))
-const example = name => read('handoff/examples/' + name + '.json')
+const example = name => read('data/fixtures/' + name + '.json')
 const documents = example('documents')
 
 test('Grade III moves from hybrid to online', () => {

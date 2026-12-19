@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import documents from "../handoff/examples/documents.json" with { type: "json" };
+import documents from "../data/fixtures/documents.json" with { type: "json" };
 
 // Digests of the original Team Kit v2 files, recorded during source review.
 const approvedIds = new Map([

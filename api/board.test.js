@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import request from 'supertest'
 import { createApp } from './app.js'
 
-const url = new URL('../handoff/examples/board-1054.json', import.meta.url)
+const url = new URL('../data/fixtures/board-1054.json', import.meta.url)
 const baseline = JSON.parse(await readFile(url, 'utf8'))
 const app = createApp({ readBoard: () => baseline, source: 'reviewed_fixture' })
 

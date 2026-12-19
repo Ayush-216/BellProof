@@ -4,7 +4,7 @@ import { resolveBoard } from './index.js'
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { cases } = read('../data/bellproof.json')
-const documents = read('../handoff/examples/documents.json')
+const documents = read('../data/fixtures/documents.json')
 const snapshots = new Map()
 let modes = 0
 let chains = 0

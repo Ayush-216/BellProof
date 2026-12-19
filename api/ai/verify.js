@@ -13,7 +13,7 @@ async function main() {
     throw new Error('Usage: npm run ai:verify [-- --live 1054 1056 1071]')
   }
   if (live && !['bedrock', 'gemini', 'bedrock-fallback'].includes(process.env.AI_MODE)) throw new Error('Select a live AI_MODE first.')
-  const expected = JSON.parse(await readFile(new URL('../../handoff/examples/documents.json', import.meta.url)))
+  const expected = JSON.parse(await readFile(new URL('../../data/fixtures/documents.json', import.meta.url)))
   const samples = []
   for (const id of ids) {
     const pages = await readDirective(id)

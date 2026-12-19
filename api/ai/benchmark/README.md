@@ -12,7 +12,7 @@ The default run needs no credentials, PDFs or network. Add `--pdfs` to use the h
 
 ## What we measured
 
-We replayed the same 43 hand-labelled proposals through both stages. Twenty proposals use the three historical Delhi circulars with labels from [the reviewed examples](../../../handoff/examples/documents.json). The default run uses excerpts with normalized headers. The other 23 use invented sources. We intentionally changed scopes, dates, references, modes and evidence in some proposals. The injection case simulates a model following a malicious instruction. It does not test a live model's resistance to injection.
+We replayed the same 43 hand-labelled proposals through both stages. Twenty proposals use the three historical Delhi circulars with labels from [the reviewed examples](../../../data/fixtures/documents.json). The default run uses excerpts with normalized headers. The other 23 use invented sources. We intentionally changed scopes, dates, references, modes and evidence in some proposals. The injection case simulates a model following a malicious instruction. It does not test a live model's resistance to injection.
 
 | Validator | Flagged for review out of 33 unsafe proposals | Accepted unsafe proposals | Correct proposals sent to review |
 | --- | ---: | ---: | ---: |

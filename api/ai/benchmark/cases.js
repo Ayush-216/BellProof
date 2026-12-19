@@ -4,7 +4,7 @@ import { preparePages } from '../validation.js'
 const rule = (grades, note, mode = 'online_only', ref) =>
   ({ grades, note, mode, page: 1, ...(ref ? { ref } : {}) })
 
-// Labels are hand-authored or taken from the reviewed handoff, never inferred
+// Labels are hand-authored or taken from the reviewed fixtures, never inferred
 // from a validator's decision. Mutations change the proposal, not its source.
 export async function cases(readDirective) {
   const rows = []
@@ -17,7 +17,7 @@ export async function cases(readDirective) {
     add('correct', true)
     return (tag, modify) => add(tag, false, modify)
   }
-  const docs = JSON.parse(await readFile(new URL('../../../handoff/examples/documents.json', import.meta.url)))
+  const docs = JSON.parse(await readFile(new URL('../../../data/fixtures/documents.json', import.meta.url)))
   const excerpts = {
     1054: ['children up to Class IX and Xl in a "Hybrid" Mode i.e. both in physical and online mode (wherever online mode is feasible) with immediate effect until further orders.'],
     1056: [

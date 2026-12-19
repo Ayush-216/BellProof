@@ -8,7 +8,7 @@ const apiRoot = fileURLToPath(new URL('../', import.meta.url))
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
 
 function loadBaseline() {
-  const examples = new URL('../../handoff/examples/', import.meta.url)
+  const examples = new URL('../../data/fixtures/', import.meta.url)
   const read = name => JSON.parse(readFileSync(new URL(name, examples), 'utf8'))
   const document = read('documents.json').find(doc => doc.id === '1054')
   const { asOf, decisions } = read('board-1054.json')

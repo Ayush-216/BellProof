@@ -8,6 +8,5 @@ coverage/
 dist/
 *.log
 *.zip
-/handoff/*.txt
 /data/*.pdf
 BellProof-Ayush-Progress.md

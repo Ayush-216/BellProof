@@ -8,7 +8,7 @@ import { createApp } from '../app.js'
 import { openStore } from './store.js'
 
 function example(name) {
-  return JSON.parse(readFileSync(new URL('../../handoff/examples/' + name + '.json', import.meta.url)))
+  return JSON.parse(readFileSync(new URL('../../data/fixtures/' + name + '.json', import.meta.url)))
 }
 
 const baseline = example('board-1054')

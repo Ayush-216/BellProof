@@ -28,7 +28,7 @@ const rejected = await extract({ bytes: Buffer.from("invalid"), filename: "1056.
 // { document: null, issues: ["Invalid PDF signature."] }
 ```
 
-Pass the same bytes for a selected sample and an uploaded copy. The exact-byte check uses the fixed SHA-256 digests in [reviewed.js](./reviewed.js). Every successful call returns an independent object. The three complete example documents for engine integration are in [shared documents.json](../handoff/examples/documents.json).
+Pass the same bytes for a selected sample and an uploaded copy. The exact-byte check uses the fixed SHA-256 digests in [reviewed.js](./reviewed.js). Every successful call returns an independent object. The three complete example documents for engine integration are in [shared documents.json](../data/fixtures/documents.json).
 
 ## Source review
 

@@ -71,7 +71,7 @@ For this input, `decisions[7]` is
 ```
 
 IDs and references are nonblank strings. Dates must be real YYYY-MM-DD dates.
-The handoff includes url and method. The engine treats them as optional nonblank
+The fixture includes url and method. The engine treats them as optional nonblank
 metadata because neither establishes precedence. Rules require a nonempty array
 of integer grades 1–12, a positive safe integer page and a nonblank note.
 Direct modes are online_only, in_person and hybrid_where_feasible. Only inherit
