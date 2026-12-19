@@ -1,3 +1,4 @@
+import { verifySemantics } from './semantics.js'
 import { z } from 'zod'
 
 const number = z.string().regex(/^\d{1,12}$/)
@@ -66,5 +67,6 @@ export function validateProposal(value, pages) {
       seen.add(grade)
     }
   }
+  verifySemantics(result, pages, reason => { throw reviewError('Semantic review: ' + reason + '.') })
   return result
 }
