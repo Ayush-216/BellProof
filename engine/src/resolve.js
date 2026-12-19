@@ -33,12 +33,13 @@ export function resolveGrade({ ids, latest, newest }, grade) {
       blocks.push(block)
       continue
     }
-    const variants = ids.get(id)
-    if (!variants) {
+    const group = ids.get(id)
+    if (!group) {
       issues.add('The referenced circular is unavailable.')
       continue
     }
-    if (from && variants.some(item => item.date > from)) {
+    const { variants, earliest, latestDate } = group
+    if (from && latestDate > from) {
       issues.add('A circular refers to a later instruction.')
       continue
     }
@@ -68,8 +69,7 @@ export function resolveGrade({ ids, latest, newest }, grade) {
     }
     if (instructions.size > 1) issues.add('Overlapping instructions disagree for this grade.')
     stack.push({ id, block: [...evidence.keys()].sort().map(key => evidence.get(key)) })
-    const date = variants.reduce((min, item) => item.date < min ? item.date : min, variants[0].date)
-    for (const ref of [...refs].sort()) stack.push({ id: ref, from: date })
+    for (const ref of [...refs].sort()) stack.push({ id: ref, from: earliest })
   }
 
   const evidence = blocks.reverse().flat()

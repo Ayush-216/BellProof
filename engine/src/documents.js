@@ -49,8 +49,13 @@ export function buildIndex(documents, asOf) {
       if (field in doc) check(nonblank(doc[field]), 'Invalid ' + field)
     }
     const item = { id: doc.id, date: doc.date, index: byGrade(doc.rules) }
-    if (!ids.has(item.id)) ids.set(item.id, [])
-    ids.get(item.id).push(item)
+    if (!ids.has(item.id)) {
+      ids.set(item.id, { earliest: item.date, latestDate: item.date, variants: [] })
+    }
+    const group = ids.get(item.id)
+    group.variants.push(item)
+    if (item.date < group.earliest) group.earliest = item.date
+    if (item.date > group.latestDate) group.latestDate = item.date
     if (!newest.length || item.date > newest[0].date) newest = []
     if (!newest.length || item.date === newest[0].date) newest.push(item)
     for (const grade of item.index.keys()) {
