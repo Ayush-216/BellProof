@@ -42,7 +42,7 @@ async function main() {
       ids.some(id => !Object.hasOwn(hashes, id))) {
     throw new Error('Usage: npm run ai:verify [-- --live 1054 1056 1071]')
   }
-  if (live && process.env.AI_MODE !== 'bedrock') throw new Error('Set AI_MODE=bedrock for live verification.')
+  if (live && !['bedrock', 'gemini', 'bedrock-fallback'].includes(process.env.AI_MODE)) throw new Error('Select a live AI_MODE first.')
   const expected = JSON.parse(await readFile(new URL('../../handoff/examples/documents.json', import.meta.url)))
   const samples = []
   for (const id of ids) {
@@ -54,9 +54,9 @@ async function main() {
     console.log('Offline input check complete. No model calls.')
     return
   }
-  const inferRules = configuredInference({ onUsage: usage => console.log('Tokens', usage) })
+  const inferRules = configuredInference({ onAttempt: provider => console.log('Calling', provider), onUsage: usage => console.log('Tokens', usage) })
   for (const { id, pages } of samples) {
-    console.log('Invoking Bedrock for', id)
+    console.log('Checking circular', id)
     const result = await inferRules({ pages })
     const differences = compareRules(result, expected.find(doc => doc.id === id))
     if (differences.length) throw new Error(id + ' requires review: ' + differences.join(', '))
