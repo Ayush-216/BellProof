@@ -10,11 +10,10 @@ Rishabh's engine remain authoritative.
 
 ```bash
 npm ci
-cd web
-npm run dev        # http://localhost:5173
+npm run dev        # from the repository root, http://127.0.0.1:5173
 ```
 
-With the default `.env.example` values (`VITE_API_MODE=mock`) the app runs
+HTTP is the default. With `VITE_API_MODE=mock` in web/.env.local the app runs
 standalone. The mock is not a copied 12-grade table for every circular:
 `src/api/mockData.js` stores the reviewed rules for Circulars 1054, 1056,
 and 1071, then resolves direct rules, inheritance, omitted grades, and
@@ -111,5 +110,6 @@ cancellation, formatting helpers, and the child card.
   such; the linked PDFs are the official source.
 - In mock mode, uploaded PDFs always go to review. Exact-copy upload
   works only against the live API, where intake verifies the bytes.
-- Publication history is browser-observed only; the server audit log is
-  authoritative.
+- Mock history is browser-only. Live admins read /api/history, newest first.
+  AI previews allow 45 seconds and show verification evidence. Rejected
+  extractions show findings when available and clear any earlier draft.

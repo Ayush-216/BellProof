@@ -9,7 +9,7 @@ npm run dev
 
 Open http://127.0.0.1:5173 and press Ctrl+C in the terminal to stop both processes. The Express server listens on 127.0.0.1:4188. Keep this port aligned with web/vite.config.js. The launcher runs each service from its own directory. Vite reloads frontend changes. Restart the launcher after backend or environment changes.
 
-This is a local historical replay. X-Demo-Role is a demo selector. Keep the services on loopback. The UI still defaults to mock data. The Express routes below are available through the Vite proxy in HTTP mode.
+This is a local historical replay. X-Demo-Role is a demo selector. Keep the services on loopback. React uses Express through the Vite proxy by default. Open separate parent and admin tabs. Preview 1056, review the extraction checks (in AI mode), then hold to publish. Upload data/1071.pdf and repeat. The parent board polls for published revisions. Admin history includes resets and previous runs.
 
 ## Local HTTP contract
 
@@ -31,7 +31,7 @@ Errors contain code and message. Invalid input returns 400, forbidden actions 40
 ## Local configuration
 
 - api/.env is optional. Defaults are reviewed mode, port 4188 and a local SQLite file under api/database. Use api/.env.example for provider settings. Keep keys in the API environment only.
-- web/.env.local is optional. See web/.env.example for VITE_API_MODE and VITE_API_BASE_URL. Select http to exercise the actual API. VITE_ variables are public.
+- web/.env.local is optional. See web/.env.example for VITE_API_MODE and VITE_API_BASE_URL. Use mock only for standalone UI development. VITE_ variables are public.
 - Place the original team kit PDFs 1054.pdf, 1056.pdf and 1071.pdf in data/ for intake tests and PDF verification. Git ignores these files. The JSON fixtures are tracked.
 - On Windows x64 the workspace installs a pinned Node 24 executable for npm scripts. Select Node 24 in your shell too so npm itself uses the supported runtime. On other platforms use the version in .nvmrc.
 

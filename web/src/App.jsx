@@ -18,7 +18,7 @@ import RoleGatePage, { AccessDeniedPage } from './pages/RoleGatePage.jsx';
 const FamilyPage = lazy(() => import('./pages/FamilyPage.jsx'));
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
 
-const LAST_BOARD_KEY = 'bellproof:last-board';
+const LAST_BOARD_KEY = 'bellproof:last-board:' + apiMode;
 const HISTORY_KEY = 'bellproof:history';
 const THEME_KEY = 'bellproof:theme';
 
@@ -72,7 +72,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const [loadError, setLoadError] = useState(null);
-  const [history, setHistory] = useState(readHistory);
+  const [history, setHistory] = useState(() => (apiMode === 'mock' ? readHistory() : []));
   const [lastUpdated, setLastUpdated] = useState(null);
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   const boardRef = useRef(null);
@@ -119,7 +119,7 @@ export default function App() {
       }
     }
 
-    if (!current || incoming.revision > current.revision) {
+    if (apiMode === 'mock' && (!current || incoming.revision > current.revision)) {
       setHistory((entries) => {
         if (entries[0]?.revision === incoming.revision) return entries;
         const next = [
@@ -173,7 +173,7 @@ export default function App() {
     const onFocus = () => refresh();
     const onStorage = (event) => {
       if (event.key === 'bellproof:mock-board') refresh();
-      if (event.key === HISTORY_KEY) setHistory(readHistory());
+      if (apiMode === 'mock' && event.key === HISTORY_KEY) setHistory(readHistory());
       if (event.key === THEME_KEY && (event.newValue === 'dark' || event.newValue === 'light')) {
         setTheme(event.newValue);
       }

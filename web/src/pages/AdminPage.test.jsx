@@ -7,6 +7,7 @@ import { MOCK_BOARDS, MOCK_PREVIEWS } from '../api/mockData.js';
 import AdminPage from './AdminPage.jsx';
 
 vi.mock('../api/client.js', () => ({
+  apiMode: 'mock',
   api: {
     preview: vi.fn(),
     publish: vi.fn(),
@@ -42,6 +43,18 @@ beforeEach(() => {
 });
 
 describe('AdminPage', () => {
+  it('removes the previous publish action when the replacement preview fails', async () => {
+    api.preview
+      .mockResolvedValueOnce({ ...structuredClone(MOCK_PREVIEWS['1071']), baseRevision: 2 })
+      .mockRejectedValueOnce(new Error('Review required'));
+    renderAdmin();
+    const sample = screen.getByRole('button', { name: /circular 1071/i });
+    await userEvent.click(sample);
+    expect(await screen.findByRole('button', { name: /hold to publish/i })).toBeEnabled();
+    await userEvent.click(sample);
+    expect(await screen.findByText('Review required')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /hold to publish/i })).toBeNull();
+  });
   it('marks a preview stale immediately when its base revision is behind', async () => {
     api.preview.mockResolvedValue({
       ...structuredClone(MOCK_PREVIEWS['1071']),

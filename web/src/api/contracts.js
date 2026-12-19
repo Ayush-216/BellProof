@@ -78,6 +78,45 @@ function validateGradeList(value, field) {
   return [...value].sort((a, b) => a - b);
 }
 
+export function validateHistory(events) {
+  if (
+    !Array.isArray(events) ||
+    events.some(
+      (event, index) =>
+        !isRecord(event) ||
+        !Number.isInteger(event.revision) ||
+        event.revision < 1 ||
+        (index > 0 && events[index - 1].revision >= event.revision) ||
+        !['seed', 'publish', 'reset'].includes(event.action) ||
+        !/^\d+$/.test(String(event.circularId)) ||
+        typeof event.createdAt !== 'string' ||
+        !Number.isFinite(Date.parse(event.createdAt.replace(' ', 'T') + 'Z')),
+    )
+  )
+    invalid('Invalid publication history.');
+  return events;
+}
+export function isReport(report) {
+  return (
+    isRecord(report) &&
+    report.version === 1 &&
+    isRecord(report.checks) &&
+    Object.values(report.checks).every((state) =>
+      ['pass', 'fail', 'not_checked', 'not_applicable'].includes(state),
+    ) &&
+    Array.isArray(report.findings) &&
+    report.findings.every((f) => isRecord(f) && typeof f.message === 'string') &&
+    Array.isArray(report.evidence) &&
+    report.evidence.every(
+      (e) =>
+        isRecord(e) &&
+        Number.isInteger(e.page) &&
+        (e.quote === null || typeof e.quote === 'string') &&
+        Array.isArray(e.grades) &&
+        e.grades.every(Number.isInteger),
+    )
+  );
+}
 export function validatePreview(value) {
   if (!isRecord(value)) invalid('The API returned an invalid draft preview.');
   requireString(value.draftId, 'a draft ID');
@@ -90,6 +129,20 @@ export function validatePreview(value) {
   requireString(String(value.document.id ?? ''), 'a document ID');
   if (!DATE_PATTERN.test(value.document.date ?? '')) {
     invalid('The API returned a draft without a valid document date.');
+  }
+
+  const { report, document } = value;
+  if (report != null || ['bedrock', 'gemini'].includes(document.method)) {
+    if (
+      !isReport(report) ||
+      report.status !== 'VERIFIED_FOR_REVIEW' ||
+      report.checks.intake !== 'pass' ||
+      Object.values(report.checks).includes('fail') ||
+      report.findings.length ||
+      String(report.circularId) !== String(document.id) ||
+      report.date !== document.date
+    )
+      invalid('Draft verification failed. Request a new preview.');
   }
   if (!Array.isArray(value.issues)) invalid('The API returned a draft without an issues list.');
   if (!isRecord(value.diff)) invalid('The API returned a draft without a change summary.');

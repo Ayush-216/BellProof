@@ -14,7 +14,8 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { api } from '../api/client.js';
+import { ServerHistory, Verification } from '../components/AdminRecords.jsx';
+import { api, apiMode } from '../api/client.js';
 import EvidenceChain from '../components/EvidenceChain.jsx';
 import HoldButton from '../components/HoldButton.jsx';
 import { classLabel, formatBytes, formatDate, gradeRange, roman } from '../lib/format.js';
@@ -132,6 +133,8 @@ export default function AdminPage() {
 
   async function runPreview(input) {
     const sequence = ++previewSequence.current;
+    setDraft(null);
+    setLastInput(null);
     setPreviewing(input.sampleId ?? 'upload');
     setError(null);
     setStale(false);
@@ -257,9 +260,11 @@ export default function AdminPage() {
   const methodLabel =
     draft?.document.method === 'bedrock'
       ? 'Bedrock extraction'
-      : draft?.document.method === 'reviewed_fixture'
-        ? 'Reviewed sample'
-        : draft?.document.method;
+      : draft?.document.method === 'gemini'
+        ? 'Gemini extraction'
+        : draft?.document.method === 'reviewed_fixture'
+          ? 'Reviewed sample'
+          : draft?.document.method;
 
   return (
     <section>
@@ -341,6 +346,7 @@ export default function AdminPage() {
               {error.code}
             </p>
             <p className="mt-0.5 text-sm leading-relaxed">{error.message}</p>
+            <Verification report={error.report} />
             {draftStale && lastInput && (
               <button
                 type="button"
@@ -519,7 +525,9 @@ export default function AdminPage() {
           <section className="panel overflow-hidden" aria-label="Draft impact">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-5 sm:px-6">
               <div>
-                <p className="text-xs font-extrabold tracking-wide text-primary-text">STEP 2 · REVIEW</p>
+                <p className="text-xs font-extrabold tracking-wide text-primary-text">
+                  STEP 2 · REVIEW
+                </p>
                 <h2 className="mt-1 font-display text-3xl font-bold">
                   Circular {draft.document.id}
                 </h2>
@@ -538,6 +546,7 @@ export default function AdminPage() {
             </div>
 
             <div className="px-5 py-5 sm:px-6">
+              <Verification report={draft.report} />
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-2xl bg-navy-soft px-2 py-4 text-navy">
                   <strong className="block font-display text-3xl">
@@ -621,7 +630,9 @@ export default function AdminPage() {
             </div>
 
             <div className="border-t border-line bg-surface-2 px-5 py-5 sm:px-6">
-              <p className="text-xs font-extrabold tracking-wide text-primary-text">STEP 3 · PUBLISH</p>
+              <p className="text-xs font-extrabold tracking-wide text-primary-text">
+                STEP 3 · PUBLISH
+              </p>
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <HoldButton
                   onConfirm={publish}
@@ -733,30 +744,36 @@ export default function AdminPage() {
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <section className="panel p-5 sm:p-6">
           <h2 className="font-display text-xl font-bold">Publication history</h2>
-          <p className="mt-1 text-sm text-muted">
-            Revisions this browser has observed. The server audit log remains authoritative.
-          </p>
-          {history?.length ? (
-            <ul className="mt-4 space-y-2">
-              {history.map((entry) => (
-                <li
-                  key={entry.revision}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-surface-2 px-4 py-3 text-sm"
-                >
-                  <strong>Revision {entry.revision}</strong>
-                  <span>advisory dated {formatDate(entry.asOf)}</span>
-                  <span className="ml-auto text-muted">
-                    seen{' '}
-                    {new Date(entry.at).toLocaleTimeString('en-IN', {
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}
-                  </span>
-                </li>
-              ))}
-            </ul>
+          {apiMode === 'http' ? (
+            <ServerHistory key={board.revision} />
           ) : (
-            <p className="mt-4 text-sm text-muted">No publications seen in this browser yet.</p>
+            <>
+              <p className="mt-1 text-sm text-muted">
+                Revisions this browser has observed. The server audit log remains authoritative.
+              </p>
+              {history?.length ? (
+                <ul className="mt-4 space-y-2">
+                  {history.map((entry) => (
+                    <li
+                      key={entry.revision}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-surface-2 px-4 py-3 text-sm"
+                    >
+                      <strong>Revision {entry.revision}</strong>
+                      <span>advisory dated {formatDate(entry.asOf)}</span>
+                      <span className="ml-auto text-muted">
+                        seen{' '}
+                        {new Date(entry.at).toLocaleTimeString('en-IN', {
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 text-sm text-muted">No publications seen in this browser yet.</p>
+              )}
+            </>
           )}
           <Link
             to="/family"
