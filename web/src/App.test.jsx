@@ -51,11 +51,31 @@ describe('demo role gate', () => {
     expect(sessionStorage.getItem('bellproof:demo-role')).toBeNull();
   });
 
+  it.each([
+    ['/family', 'admin'],
+    ['/?next=/family', 'admin'],
+    ['/admin', 'parent'],
+  ])('prioritizes the selected role when arriving via %s as %s', async (path, role) => {
+    renderApp(path);
+    await userEvent.click(
+      await screen.findByRole('button', { name: new RegExp('continue as ' + role, 'i') }),
+    );
+    expect(
+      await screen.findByRole('heading', {
+        name: role === 'admin' ? /review evidence/i : /does my child/i,
+      }),
+    ).toBeVisible();
+  });
+  it('redirects an admin opening a family URL back to review', async () => {
+    sessionStorage.setItem('bellproof:demo-role', 'admin');
+    renderApp('/family');
+    expect(await screen.findByRole('heading', { name: /review evidence/i })).toBeVisible();
+    expect(screen.queryByText('Your children')).toBeNull();
+    expect(screen.queryByRole('link', { name: /family/i })).toBeNull();
+  });
   it('denies a parent who requests Admin, then allows an explicit role switch', async () => {
+    sessionStorage.setItem('bellproof:demo-role', 'parent');
     renderApp('/admin');
-    expect(await screen.findByText(/admin access requested/i)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: /continue as parent/i }));
     expect(
       await screen.findByRole('heading', { name: /parents cannot open admin/i }),
     ).toBeInTheDocument();
@@ -67,7 +87,7 @@ describe('demo role gate', () => {
       await screen.findByRole('heading', { name: /review evidence\. then publish/i }),
     ).toBeInTheDocument();
     expect(screen.getByText('ADMIN ROLE')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^family$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^family$/i })).toBeNull();
     expect(screen.getByRole('link', { name: /^admin$/i })).toBeInTheDocument();
   });
 });

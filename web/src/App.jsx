@@ -1,18 +1,15 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Link,
-  NavLink,
-  Navigate,
-  Outlet,
-  Route,
-  Routes,
-  useLocation,
-  useNavigate,
-} from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { Bell, Moon, Repeat2, ShieldCheck, Sun, TriangleAlert, Users } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 import { api, apiMode } from './api/client.js';
-import { clearDemoRole, defaultRouteForRole, readDemoRole, saveDemoRole } from './lib/role.js';
+import {
+  canAccessRoute,
+  clearDemoRole,
+  defaultRouteForRole,
+  readDemoRole,
+  saveDemoRole,
+} from './lib/role.js';
 import RoleGatePage, { AccessDeniedPage } from './pages/RoleGatePage.jsx';
 
 const FamilyPage = lazy(() => import('./pages/FamilyPage.jsx'));
@@ -61,12 +58,9 @@ function PageFallback() {
 }
 
 export default function App() {
-  const location = useLocation();
   const navigate = useNavigate();
   const [role, setRole] = useState(readDemoRole);
-  const intendedPath = new URLSearchParams(location.search).get('next');
-  const safeIntendedPath =
-    intendedPath === '/family' || intendedPath === '/admin' ? intendedPath : null;
+
   const [board, setBoard] = useState(null);
   const [previousModes, setPreviousModes] = useState({});
   const [loading, setLoading] = useState(true);
@@ -82,19 +76,16 @@ export default function App() {
     (nextRole) => {
       saveDemoRole(nextRole);
       setRole(nextRole);
-      navigate(safeIntendedPath ?? defaultRouteForRole(nextRole), { replace: true });
-    },
-    [navigate, safeIntendedPath],
-  );
-
-  const switchRole = useCallback(
-    (nextPath = null) => {
-      clearDemoRole();
-      setRole(null);
-      navigate(nextPath ? `/?next=${nextPath}` : '/', { replace: true });
+      navigate(defaultRouteForRole(nextRole), { replace: true });
     },
     [navigate],
   );
+
+  const switchRole = useCallback(() => {
+    clearDemoRole();
+    setRole(null);
+    navigate('/', { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -189,10 +180,7 @@ export default function App() {
 
   const navItems =
     role === 'admin'
-      ? [
-          { to: '/family', label: 'Family', icon: Users },
-          { to: '/admin', label: 'Admin', icon: ShieldCheck },
-        ]
+      ? [{ to: '/admin', label: 'Admin', icon: ShieldCheck }]
       : role === 'parent'
         ? [{ to: '/family', label: 'Family', icon: Users }]
         : [];
@@ -330,9 +318,9 @@ export default function App() {
               path="/"
               element={
                 role ? (
-                  <Navigate to={safeIntendedPath ?? defaultRouteForRole(role)} replace />
+                  <Navigate to={defaultRouteForRole(role)} replace />
                 ) : (
-                  <RoleGatePage intendedPath={safeIntendedPath} onSelect={selectRole} />
+                  <RoleGatePage onSelect={selectRole} />
                 )
               }
             />
@@ -356,17 +344,23 @@ export default function App() {
             >
               <Route
                 path="/family"
-                element={role ? <FamilyPage /> : <Navigate to="/?next=/family" replace />}
+                element={
+                  canAccessRoute(role, '/family') ? (
+                    <FamilyPage />
+                  ) : (
+                    <Navigate to={role ? defaultRouteForRole(role) : '/'} replace />
+                  )
+                }
               />
               <Route
                 path="/admin"
                 element={
-                  role === 'admin' ? (
+                  canAccessRoute(role, '/admin') ? (
                     <AdminPage />
                   ) : role === 'parent' ? (
-                    <AccessDeniedPage onSwitchRole={() => switchRole('/admin')} />
+                    <AccessDeniedPage onSwitchRole={() => switchRole()} />
                   ) : (
-                    <Navigate to="/?next=/admin" replace />
+                    <Navigate to="/" replace />
                   )
                 }
               />

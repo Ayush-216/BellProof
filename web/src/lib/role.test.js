@@ -19,10 +19,10 @@ describe('demo role gate helpers', () => {
     expect(readDemoRole()).toBeNull();
   });
 
-  it('allows parents only into Family and admins into both views', () => {
+  it('keeps each role on its own dashboard', () => {
     expect(canAccessRoute('parent', '/family')).toBe(true);
     expect(canAccessRoute('parent', '/admin')).toBe(false);
-    expect(canAccessRoute('admin', '/family')).toBe(true);
+    expect(canAccessRoute('admin', '/family')).toBe(false);
     expect(canAccessRoute('admin', '/admin')).toBe(true);
     expect(canAccessRoute(null, '/family')).toBe(false);
     expect(defaultRouteForRole('parent')).toBe('/family');

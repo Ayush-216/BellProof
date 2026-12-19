@@ -34,8 +34,8 @@ VITE_API_BASE_URL=/api
 Vite proxies `/api` to `http://127.0.0.1:4188`. The demo role gate stores
 the selected role in `sessionStorage` for that tab only and sends it as
 `X-Demo-Role: parent` or `X-Demo-Role: admin`. Parents do not see Admin
-navigation and are denied by the `/admin` route guard; admins can open
-both Admin and the Family preview. Separate tabs can hold separate roles,
+navigation and are denied by the `/admin` route guard; admins stay on the
+review desk. Selecting a role always opens its own dashboard. Separate tabs can hold separate roles,
 so the parent/admin and two-admin stale-publish checks still work. This
 is a local demo simulation, not production authentication: anyone using
 the demo can deliberately switch role, and production must derive role

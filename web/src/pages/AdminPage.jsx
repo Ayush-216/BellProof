@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   ArrowRight,
@@ -775,12 +775,9 @@ export default function AdminPage() {
               )}
             </>
           )}
-          <Link
-            to="/family"
-            className="mt-4 inline-flex items-center gap-1.5 text-sm font-extrabold text-primary-text underline decoration-2 underline-offset-3"
-          >
-            View the family page <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+          <p className="mt-4 text-sm text-muted">
+            To check the published advisory, open BellProof in another tab and choose Parent.
+          </p>
         </section>
 
         <section className="panel p-5 sm:p-6">

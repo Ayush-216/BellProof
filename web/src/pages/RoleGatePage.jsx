@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, ShieldCheck, TriangleAlert, Users, X } from 'lucide-react';
+import { ArrowRight, Check, ShieldCheck, Users, X } from 'lucide-react';
 
 const ROLES = [
   {
@@ -22,11 +22,11 @@ const ROLES = [
     accent: 'bg-ochre-soft text-ochre',
     button: 'Continue as Admin',
     allowed: ['Preview and compare circulars', 'Publish reviewed advisories'],
-    denied: ['Change a family profile for parents'],
+    denied: ['View or edit family profiles'],
   },
 ];
 
-export default function RoleGatePage({ intendedPath, onSelect }) {
+export default function RoleGatePage({ onSelect }) {
   return (
     <section className="rise-in">
       <div className="hero-panel">
@@ -42,12 +42,6 @@ export default function RoleGatePage({ intendedPath, onSelect }) {
             Choose the role for this tab. Parents see only published advice; admins review and
             publish. Open another tab to run the other role beside it.
           </p>
-          {intendedPath === '/admin' && (
-            <p className="mt-4 inline-flex items-center gap-2 rounded-xl bg-ochre-soft px-3.5 py-2 text-sm font-extrabold text-ochre">
-              <TriangleAlert className="h-4 w-4" aria-hidden="true" />
-              Admin access requested — the Parent role will be denied at the route guard.
-            </p>
-          )}
         </div>
       </div>
 
