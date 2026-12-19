@@ -9,8 +9,8 @@ Rishabh's engine remain authoritative.
 ## Run it
 
 ```bash
-cd web
 npm ci
+cd web
 npm run dev        # http://localhost:5173
 ```
 

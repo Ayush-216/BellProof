@@ -4,11 +4,11 @@ Ashish owns this Node.js 24 ES module on `feat/intake`. It produces candidate po
 
 ## Run locally
 
-Place the three original Team Kit v2 PDFs in the repository's `data/` directory. Git ignores these local PDFs. From `intake/`, using Node.js 24, run:
+Place the three original Team Kit v2 PDFs in the repository's `data/` directory. Git ignores these local PDFs. From the repository root, using Node.js 24, run:
 
 ```sh
 npm ci
-npm test
+npm test --workspace intake
 ```
 
 The tests read the shared document examples and the real PDFs. Both the tests and reviewed extraction run offline after installation.

@@ -9,8 +9,8 @@ synchronous, uses local state and leaves inputs untouched.
 Select Node 24 with the root .nvmrc. From the repository root run
 
 ```sh
-cd engine
 npm ci
+cd engine
 npm test
 npm run evaluate
 ```
