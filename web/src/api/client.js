@@ -9,6 +9,8 @@ import { mockApi } from './mock.js';
 // API through the Vite proxy. A failed live request is never silently
 // replaced with mock data. Both implementations pass through the same
 // response validation, so the UI can trust the frozen contract shape.
+export const s3DocumentsEnabled = import.meta.env.VITE_PDF_MODE === 's3';
+
 export const apiMode = import.meta.env.VITE_API_MODE === 'mock' ? 'mock' : 'http';
 
 const http = axios.create({
@@ -73,10 +75,49 @@ async function remember(request) {
   return user;
 }
 
+function verifiedHttpsUrl(value) {
+  try {
+    const url = new window.URL(value);
+    if (url.protocol === 'https:') return url.href;
+  } catch {
+    /* Reject an invalid storage response. */
+  }
+  throw new ApiError(0, 'INVALID_RESPONSE', 'Document storage returned an invalid URL.');
+}
+
+async function uploadDirectly(file) {
+  const grant = await call(http.post('/uploads', { size: file.size }, optionsForSession()));
+  const payload = new FormData();
+  for (const [field, value] of Object.entries(grant.fields)) payload.append(field, value);
+  payload.append('file', file);
+  const url = verifiedHttpsUrl(grant.url);
+  try {
+    const result = await window.fetch(url, {
+      method: 'POST',
+      body: payload,
+      credentials: 'omit',
+      redirect: 'error',
+      signal: window.AbortSignal.timeout(120000),
+    });
+    if (!result.ok) throw new Error('S3 rejected the upload.');
+  } catch {
+    throw new ApiError(
+      0,
+      'UPLOAD_FAILED',
+      'Could not upload the PDF. Check your connection and try again.',
+    );
+  }
+  return grant.uploadId;
+}
+
 const httpApi = {
   getBoard: () => call(http.get('/board', optionsForSession())),
-  preview: ({ sampleId, file }) => {
+  preview: async ({ sampleId, file }) => {
     const options = { ...optionsForSession(), timeout: 45000 };
+    if (file && s3DocumentsEnabled) {
+      const uploadId = await uploadDirectly(file);
+      return call(http.post('/preview', { uploadId }, options));
+    }
     if (file) {
       const form = new FormData();
       form.append('file', file);
@@ -92,6 +133,10 @@ const httpApi = {
 const implementation = apiMode === 'http' ? httpApi : mockApi;
 
 export const api = {
+  async sourceUrl(id) {
+    const source = await call(http.get('/sources/' + encodeURIComponent(id), optionsForSession()));
+    return verifiedHttpsUrl(source.url);
+  },
   session: () => remember(http.get('/session')),
   authenticate: (register, data) =>
     remember(http.post(register ? '/register' : '/login', data, optionsForSession())),

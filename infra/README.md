@@ -79,3 +79,23 @@ AWS_PROFILE=bellproof-deploy AWS_REGION=us-east-1 DYNAMODB_INTEGRATION=1 \
 ```
 
 For DynamoDB Local, start an in-memory emulator and set `DYNAMODB_TEST_ENDPOINT=http://127.0.0.1:5193` in addition to `DYNAMODB_INTEGRATION=1`. The suite creates its check table on the loopback emulator. Restart the emulator before rerunning this test.
+
+## Private S3 documents
+
+Deploy `infra/s3.yaml` as `bellproof-docs-candidate` in us-east-1 using the deployment profile. The stack outputs the bucket name. The bucket blocks public access, requires TLS, uses S3-managed encryption, and expires objects under staging/ after one day. It allows the browser origin `http://localhost:5173` by default. Set the BrowserOrigin parameter to the hosted HTTPS origin during Amplify integration.
+
+Seed the approved PDFs from the trusted team kit (1054, 1056, and 1071 under data/). The seeder verifies each local digest, uploads with an S3 SHA-256 checksum, and refuses to overwrite an existing object. Already-present objects must match the approved checksum.
+
+```bash
+AWS_PROFILE=bellproof-deploy AWS_REGION=us-east-1 \
+  S3_DOCUMENT_BUCKET=YOUR_STACK_OUTPUT npm run documents:seed --workspace api
+```
+
+Set API `PDF_MODE=s3` and `S3_DOCUMENT_BUCKET` alongside Cognito and DynamoDB configuration. Set `VITE_PDF_MODE=s3` in the frontend. Keep the API and browser modes aligned. Default local mode retains the existing multipart preview and source links.
+
+- Admins send JSON `{size}` to `POST /api/uploads`. The API returns an upload ID, a presigned POST URL and exact form fields. The browser adds those fields and the file, last, to a multipart form **sent directly to S3**. It omits app cookies and API authorization headers.
+- After S3 returns 204, send JSON `{uploadId}` to `POST /api/preview`. The server reconstructs the key from the verified Cognito subject and upload ID. No caller can supply a bucket, key, URL or owner. The upload grant expires in five minutes, and the object is eligible for preview for up to 15 minutes. Intake still requires an approved original SHA-256 digest.
+- `GET /api/sources/:sampleId` requires a parent or admin session. It checks the stored checksum and returns a signed attachment link that expires in two minutes. Treat the returned link and upload form as bearer grants. Avoid logging them.
+- The Lambda runtime needs read access to official/ and read/write access to staging/ in this bucket, with bucket-level ListBucket for missing-object responses. The separate provisioning principal seeds official/ and may remove test staging objects. The runtime does not need to write official/ or change bucket configuration.
+
+For teardown, first confirm that the candidate bucket contains only data approved for removal. Empty it explicitly before deleting the stack. Keep the source PDFs and credentials outside Git.

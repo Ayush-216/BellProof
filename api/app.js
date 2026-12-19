@@ -12,12 +12,13 @@ function unavailable(req, res) {
 
 export function createApp({
   store,
-  ingest = createIntake({ env: {} }),
+  documents,
+  ingest = createIntake({ env: {}, readSample: documents?.readSample }),
   identity,
   readBoard = store?.readBoard,
   source = 'sqlite',
   profiles = store?.profiles,
-  adminRoutes = store ? createAdminRoutes({ store, ingest }) : {},
+  adminRoutes = store ? createAdminRoutes({ store, ingest, documents }) : {},
 }) {
   const app = express();
   app.use(helmet());
@@ -30,6 +31,12 @@ export function createApp({
       '/api/family',
       createFamilyRoutes(profiles, (user) => user.subject),
     );
+  if (documents) {
+    app.post('/api/uploads', authorize('preview'), adminRoutes.grantUpload ?? unavailable);
+    app.get('/api/sources/:sampleId', authorize('read'), async (req, res) => {
+      res.json(await documents.sourceLink(req.params.sampleId));
+    });
+  }
   app.get('/api/history', authorize('history'), adminRoutes.history ?? unavailable);
 
   app.get('/api/board', authorize('read'), async (req, res) => {

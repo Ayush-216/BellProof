@@ -1,5 +1,35 @@
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import { api, apiMode, s3DocumentsEnabled } from '../api/client.js';
 import { ArrowUpRight, FileText } from 'lucide-react';
 import { SOURCE_URLS } from '../lib/modes.js';
+
+const linkClass =
+  'mt-2 inline-flex items-center gap-1 text-sm font-extrabold text-primary-text underline decoration-2 underline-offset-3 hover:text-accent';
+
+function SourceDownload({ id }) {
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    try {
+      const url = await api.sourceUrl(id);
+      const link = document.createElement('a');
+      link.href = url;
+      link.rel = 'noreferrer';
+      link.click();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button type="button" className={linkClass} onClick={download} disabled={busy}>
+      {busy ? 'Preparing download...' : 'Download the official circular'}
+      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+  );
+}
 
 // Evidence newest first. An inherited decision shows both circulars: the
 // one that refers back, then the one that set the rule.
@@ -30,16 +60,15 @@ export default function EvidenceChain({ evidence, documentUrl }) {
                 Circular {item.id}, page {item.page}
               </p>
               <p className="mt-1 text-sm leading-relaxed text-muted">{item.note}</p>
-              {url && (
-                <a
-                  href={url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-flex items-center gap-1 text-sm font-extrabold text-primary-text underline decoration-2 underline-offset-3 hover:text-accent"
-                >
-                  Read the official circular
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
+              {apiMode === 'http' && s3DocumentsEnabled ? (
+                <SourceDownload id={item.id} />
+              ) : (
+                url && (
+                  <a href={url} target="_blank" rel="noreferrer" className={linkClass}>
+                    Read the official circular
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                )
               )}
             </div>
           </li>

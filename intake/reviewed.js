@@ -14,3 +14,8 @@ export function identify(bytes) {
 }
 
 export const directiveIds = Object.freeze([...approvedIds.values()]);
+
+export function approvedDigest(id) {
+  for(const [digest,approvedId] of approvedIds) if(approvedId===id) return digest;
+  return undefined;
+}

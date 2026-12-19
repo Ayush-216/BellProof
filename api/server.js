@@ -1,3 +1,4 @@
+import { createS3Documents } from './documents/s3.js';
 import { createCognitoIdentity } from './cognito.js';
 import 'dotenv/config';
 import { createIntake } from './ai/intake.js';
@@ -30,12 +31,26 @@ const store =
   source === 'dynamodb'
     ? await openDynamoStore({ tableName: process.env.DYNAMODB_TABLE })
     : openStore(process.env.DATABASE_PATH);
-const app = createApp({ store, ingest: createIntake({ env }), identity, source });
+const pdfMode = process.env.PDF_MODE ?? 'local';
+if (!['local', 's3'].includes(pdfMode)) throw new Error('Unsupported PDF_MODE.');
+if (pdfMode === 's3' && !identity) throw new Error('S3 documents require Cognito authentication.');
+const documents =
+  pdfMode === 's3' ? createS3Documents({ bucket: process.env.S3_DOCUMENT_BUCKET }) : undefined;
+const app = createApp({
+  store,
+  documents,
+  ingest: createIntake({ env, readSample: documents?.readSample }),
+  identity,
+  source,
+});
 
 const server = app.listen(port, '127.0.0.1', () => {
   console.log(`BellProof historical board: http://127.0.0.1:${port}/api/board`);
 });
 
-server.once('close', store.close);
+server.once('close', () => {
+  documents?.close();
+  store.close();
+});
 process.once('SIGINT', () => server.close());
 process.once('SIGTERM', () => server.close());

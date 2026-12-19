@@ -4,8 +4,11 @@ import { z } from 'zod'
 import { directiveIds } from './ai/directives.js'
 import { createPreview } from './preview.js'
 import { StoreError } from './database/replay.js'
+import { DocumentAccessError } from './documents/s3.js'
 
 const sample = z.strictObject({ sampleId: z.enum(directiveIds) })
+const uploaded=z.strictObject({uploadId:z.uuid()})
+const uploadGrant=z.strictObject({size:z.int().min(1).max(maxPdfBytes)})
 const publication = z.strictObject({ draftId: z.uuid(), baseRevision: z.int().positive() })
 const resetBody = z.strictObject({})
 const json = express.json({ limit: '8kb', inflate: false })
@@ -38,16 +41,29 @@ async function upload(req) {
 
 const principal = res => res.locals.user.subject ?? res.locals.user.username
 
-export function createAdminRoutes({ store, ingest }) {
+export function createAdminRoutes({ store, ingest, documents }) {
   const preview = createPreview({ store, ingest })
   return {
     history: async (_req, res) => res.json(await store.history()),
-    preview: [json, multipart, async (req, res) => {
+    grantUpload: documents && [json, async(req,res)=>{
+      const input=uploadGrant.safeParse(req.body)
+      if(!input.success)return badRequest(res,'Choose a PDF between 1 byte and 15 MiB.','INVALID_UPLOAD_SIZE')
+      res.json(await documents.grantUpload(principal(res),input.data.size))
+    }],
+    preview: [json, ...(documents?[]:[multipart]), async (req, res) => {
       if (req.is('multipart/form-data')) {
+        if(documents)return badRequest(res,'Use direct S3 upload for this environment.','DIRECT_UPLOAD_REQUIRED')
         const file = await upload(req)
         if (!file) return badRequest(res, 'Upload exactly one nonempty file in the file field.')
         if (file.size > maxPdfBytes) return tooLarge(res)
         return res.json(await preview({ bytes: Buffer.from(await file.arrayBuffer()), actor: principal(res) }))
+      }
+      if (documents && Object.hasOwn(req.body ?? {}, 'uploadId')) {
+        const input=uploaded.safeParse(req.body)
+        if(!input.success)return badRequest(res,'Send only the issued upload ID.','INVALID_UPLOAD')
+        const actor=principal(res)
+        const bytes=await documents.readUpload(actor,input.data.uploadId)
+        return res.json(await preview({bytes,actor}))
       }
       const input = sample.safeParse(req.body)
       if (!input.success) return badRequest(res, 'Choose one approved sample ID.', 'INVALID_SAMPLE')
@@ -71,6 +87,7 @@ export function apiError(error, req, res, next) {
   if (['entity.parse.failed', 'request.size.invalid', 'encoding.unsupported', 'charset.unsupported'].includes(error.type)) {
     return badRequest(res, 'Invalid or unsupported request body.')
   }
+  if(error instanceof DocumentAccessError) return res.status(error.status).json({code:error.code,message:error.message})
   if (error instanceof StoreError) {
     const status = { STALE_DRAFT: 409, OUT_OF_ORDER: 409, DRAFT_NOT_FOUND: 404, REVIEW_REQUIRED: 422 }[error.code]
     if (status) return res.status(status).json({ code: error.code, message: error.message })

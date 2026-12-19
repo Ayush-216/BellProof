@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node --watch server.js",
     "admin-invite": "node invite.js",
+    "documents:seed": "node documents/seed.js",
     "start": "node server.js",
     "test": "node --test",
     "ai:reports": "node ai/reports.js",
@@ -18,7 +19,10 @@
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1194.0",
     "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/client-s3": "^3.1194.0",
     "@aws-sdk/lib-dynamodb": "^3.1194.0",
+    "@aws-sdk/s3-presigned-post": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "@cedar-policy/cedar-wasm": "^4.16.0",
     "aws-jwt-verify": "^5.2.1",
     "dotenv": "^18.0.10",
