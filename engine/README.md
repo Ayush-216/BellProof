@@ -15,7 +15,7 @@ npm test
 npm run evaluate
 ```
 
-Node 24.22.3 verification yielded 69 tests passed, 0 failed. All 36 modes and
+Node 24.22.3 verification yielded 75 tests passed, 0 failed. All 36 modes and
 36 ordered evidence chains matched, with 12/12 grades on each of December 13,
 15 and 24, 2025. Tests compare three complete board snapshots and two preview
 diffs, and include a synthetic 12,000-document chain. These results measure
@@ -95,20 +95,25 @@ produces a grade-level review decision. Historical cases in
 ## Resolution and assumptions
 
 ```text
-Structured documents → validate IDs and dates → exclude future documents
-  → validate rules → index by document ID and grade
+Structured documents → validate dates → exclude future documents
+  → validate IDs and rules → index by document ID, date and grade
   → select newest rules per grade → traverse explicit references
   → detect cycles and conflicts → assemble evidence → board → optional diff
 ```
 
-- Compare validated ISO day strings without local time conversion. Future rule
-  bodies are ignored. A partial amendment leaves other grades in force.
+- Compare validated ISO day strings without local time conversion. Once a date
+  is known to be in the future, skip all other fields. Invalid dates still
+  throw because the cutoff cannot be determined. A partial amendment leaves
+  other grades in force.
 - Follow only the named source for the requested grade. Same-day links are
   allowed. Missing coverage, absent targets and links forward in time require
-  review. An iterative depth-first search keeps active and completed IDs per
-  grade so shared ancestors are visited once and cycles terminate.
-- Reverse DFS finishing order places amendments before their sources in acyclic
-  chains. Preserve original notes and pages, deduplicating identical citations.
+  review. An iterative depth-first search tracks active and completed ID/date
+  pairs per grade so shared ancestors are visited once and cycles terminate.
+  When an ID spans multiple dates, report review and retain only versions
+  available at each reference date along that path.
+- Cite newer documents first. On the same day, reverse DFS finishing order
+  places amendments before their sources in acyclic chains. Within a document
+  sort by numeric page, then note. Deduplicate identical citations.
   For missing coverage, the examples use an engine-authored scope annotation.
   Cite only pages present in the referenced rules or, without a matching rule,
   the newest eligible circulars. With no pages, evidence is empty.
@@ -124,8 +129,9 @@ Structured documents → validate IDs and dates → exclude future documents
 ## Cost
 
 For fixed 12 grades, let N count documents, rules and grade assignments.
-With bounded field lengths and expected constant-time Map/Set access, indexing
-and traversal take O(N) time. Sorting roots, rule signatures, references and
-citations gives O(N log N) worst-case total time. Space is O(N) including
+With bounded field lengths and expected constant-time Map/Set access, grouping
+and visiting the graph take O(N) time excluding sorting and date lookups.
+Sorting versions and evidence and binary-searching reused IDs give O(N log N)
+worst-case total time. Space is O(N) including
 evidence and the explicit stack. Board comparison takes O(G) time and space
 for G grades (12 here).

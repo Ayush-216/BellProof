@@ -135,3 +135,61 @@ test('reject invalid calendar dates, IDs, document lists and rule arrays', () =>
   }
   assert.doesNotThrow(() => resolveBoard([], '2024-02-29'))
 })
+
+test('a future record with incomplete metadata cannot invalidate a past board', () => {
+  const past = doc('SYN-past', [online])
+  const future = { date: '2026-02-01', rules: null }
+  assert.deepEqual(resolveBoard([past, future], day), resolveBoard([past], day))
+  assert.throws(() => resolveBoard([past, future], future.date), TypeError)
+})
+
+test('parallel amendments cite both current instructions before older sources', () => {
+  const docs = [
+    doc('SYN-A', [inherit('SYN-old')]), doc('SYN-B', [inherit('SYN-recent')]),
+    doc('SYN-old', [online], '2025-09-01'), doc('SYN-recent', [online], '2025-12-15')
+  ]
+  const result = first(docs)
+  assert.equal(result.mode, 'online_only')
+  assert.deepEqual(result.evidence.map(e => e.id), ['SYN-A', 'SYN-B', 'SYN-recent', 'SYN-old'])
+  assert.deepEqual(first(docs.toReversed()), result)
+})
+
+test('citations on pages 2 and 10 follow numeric page order without duplicates', () => {
+  const later = { ...online, page: 10 }
+  const result = first([doc('SYN-multi', [later, online, later])])
+  assert.deepEqual(result.evidence.map(e => e.page), [2, 10])
+})
+
+test('a reused ID must preserve earlier evidence when a reference predates the collision', () => {
+  const docs = [
+    doc('SYN-base', [campus], '2025-01-01'),
+    doc('SYN-link', [inherit('SYN-base')], '2025-03-01'),
+    doc('SYN-base', [online], '2025-06-01'),
+    doc('SYN-current', [inherit('SYN-link')])
+  ]
+  const result = first(docs)
+  assert.equal(result.mode, 'needs_review')
+  assert.match(result.reason, /conflicting versions/i)
+  assert.deepEqual(result.evidence.map(e => e.note), [inherit('').note, inherit('').note, campus.note])
+  assert.deepEqual(first(docs.toReversed()), result)
+})
+
+test('a date collision requires review without repeating an identical citation', () => {
+  const result = first([doc('SYN-A', [online], '2025-01-01'), doc('SYN-A', [online])])
+  assert.equal(result.mode, 'needs_review')
+  assert.deepEqual(result.evidence, [{ id: 'SYN-A', page: online.page, note: online.note }])
+})
+
+test('separate branches reaching different versions retain both valid chains', () => {
+  const docs = [
+    doc('SYN-A', [inherit('SYN-early')]), doc('SYN-B', [inherit('SYN-late')]),
+    doc('SYN-early', [inherit('SYN-base')], '2025-02-01'),
+    doc('SYN-late', [inherit('SYN-base')], '2025-04-01'),
+    doc('SYN-base', [online], '2025-01-01'), doc('SYN-base', [campus], '2025-03-01')
+  ]
+  const result = first(docs)
+  assert.equal(result.mode, 'needs_review')
+  assert.deepEqual(result.evidence.filter(e => e.id === 'SYN-base').map(e => e.note),
+    [campus.note, online.note])
+  assert.deepEqual(first(docs.toReversed()), result)
+})

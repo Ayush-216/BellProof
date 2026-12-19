@@ -42,20 +42,17 @@ export function buildIndex(documents, asOf) {
   const latest = new Map()
   let newest = []
   for (const doc of documents) {
-    check(nonblank(doc?.id), 'Expected a document ID')
-    date(doc.date)
+    date(doc?.date)
     if (doc.date > asOf) continue
+    check(nonblank(doc.id), 'Expected a document ID')
     for (const field of ['url', 'method']) {
       if (field in doc) check(nonblank(doc[field]), 'Invalid ' + field)
     }
     const item = { id: doc.id, date: doc.date, index: byGrade(doc.rules) }
-    if (!ids.has(item.id)) {
-      ids.set(item.id, { earliest: item.date, latestDate: item.date, variants: [] })
-    }
-    const group = ids.get(item.id)
-    group.variants.push(item)
-    if (item.date < group.earliest) group.earliest = item.date
-    if (item.date > group.latestDate) group.latestDate = item.date
+    if (!ids.has(item.id)) ids.set(item.id, new Map())
+    const dates = ids.get(item.id)
+    if (!dates.has(item.date)) dates.set(item.date, { id: item.id, date: item.date, variants: [] })
+    dates.get(item.date).variants.push(item)
     if (!newest.length || item.date > newest[0].date) newest = []
     if (!newest.length || item.date === newest[0].date) newest.push(item)
     for (const grade of item.index.keys()) {
@@ -64,5 +61,9 @@ export function buildIndex(documents, asOf) {
       else if (item.date === current[0].date) current.push(item)
     }
   }
-  return { ids, latest, newest }
+  const versions = new Map()
+  for (const [id, dates] of ids) {
+    versions.set(id, [...dates.keys()].sort().map(key => dates.get(key)))
+  }
+  return { versions, latest, newest }
 }
