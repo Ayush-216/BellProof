@@ -135,29 +135,56 @@ function containsCue(fact, overlap) {
   }
 }
 
-export function verifySemantics(proposal, pages, reject) {
-  const facts = pages.flatMap(page => readPage(page, reject))
+function sourceExcerpt({ clause }) {
+  if (clause.length <= 450) return clause
+  const cue = start.exec(clause) ?? remainder.exec(clause) ?? /\b(?:hybrid|online|physical)\b/i.exec(clause)
+  const offset = Math.max(0, Math.min((cue?.index ?? 0) - 100, clause.length - 450))
+  const window = clause.slice(offset, offset + 450)
+  return offset ? window.slice(window.indexOf(' ') + 1) : window
+}
+
+// Complete the independent parse before comparing, so a conflicting source
+// never leaves a partially trusted grade map in an administrator's report.
+export function compareSemantics(proposal, pages, reject) {
+  const facts = pages.flatMap(page => readPage(page, reason => reject(reason, { page: page.page })))
   const explicit = new Set(facts.flatMap(f => f.scope ?? []))
   const rest = grades.filter(n => !explicit.has(n))
   const expected = new Map()
   for (const fact of facts) {
-    if (!fact.scope && (!explicit.size || !rest.length)) reject('unresolved remaining grades')
+    if (!fact.scope && (!explicit.size || !rest.length)) reject('unresolved remaining grades', { page: fact.page })
     for (const n of fact.scope ?? rest) {
       const sources = expected.get(n) ?? []
-      if (sources.some(s => s.mode !== fact.mode || s.ref !== fact.ref)) reject('conflicting directives for grade ' + n)
+      const conflict = sources.find(s => s.mode !== fact.mode || s.ref !== fact.ref)
+      if (conflict) reject('conflicting directives for grade ' + n, {
+        grade: n, page: fact.page, conflictingPage: conflict.page
+      })
       sources.push(fact)
       expected.set(n, sources)
     }
   }
-  for (const rule of proposal.rules) {
-    for (const n of rule.grades) {
-      const sources = expected.get(n)
-      if (!sources) reject('unsupported grade ' + n)
-      if (!sources.some(s => s.mode === rule.mode && s.ref === rule.ref && s.page === rule.page && supports(s, rule.note))) {
-        reject('mode, reference or evidence mismatch for grade ' + n)
+  const differences = []
+  for (const grade of grades) {
+    const sources = expected.get(grade)
+    const rule = proposal.rules.find(r => r.grades.includes(grade))
+    if (!sources && !rule) continue
+    const source = sources?.[0]
+    const details = {
+      grade,
+      expected: source ? { mode: source.mode, ref: source.ref, page: source.page, excerpt: sourceExcerpt(source) } : null,
+      proposed: rule ? { mode: rule.mode, ref: rule.ref, page: rule.page } : null
+    }
+    function flag(check, code, message) {
+      differences.push({ check, code, message: 'Grade ' + grade + ' ' + message, ...details })
+    }
+    if (!source) flag('scope', 'EXTRA_GRADE', 'is outside the source scope.')
+    else if (!rule) flag('scope', 'MISSING_GRADE', 'is missing from the proposal.')
+    else {
+      if (source.mode !== rule.mode) flag('mode', 'WRONG_MODE', 'has a different attendance mode.')
+      if (source.ref !== rule.ref) flag('reference', 'WRONG_REFERENCE', 'has a different circular reference.')
+      if (!sources.some(s => s.page === rule.page && supports(s, rule.note))) {
+        flag('support', 'WRONG_PASSAGE', 'needs a passage supporting this directive.')
       }
-      expected.delete(n)
     }
   }
-  if (expected.size) reject('missing grades ' + [...expected.keys()].join(', '))
+  return differences
 }
