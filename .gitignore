@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+coverage/
+dist/
+*.log
+*.zip
+/handoff/*.txt
+/data/*.pdf
+BellProof-Ayush-Progress.md

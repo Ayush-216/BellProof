@@ -1,0 +1,246 @@
+{
+  "draftId": "sample-1",
+  "baseRevision": 1,
+  "document": {
+    "id": "1056",
+    "date": "2025-12-15",
+    "url": "https://edudel.nic.in/upload/upload_2025_26/1056_dt_15122025.pdf",
+    "method": "reviewed_fixture",
+    "rules": [
+      {
+        "grades": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "mode": "online_only",
+        "page": 1,
+        "note": "Physical attendance suspended through V. Classes move online."
+      },
+      {
+        "grades": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "mode": "inherit",
+        "page": 1,
+        "note": "Other grades continue under circular 1054.",
+        "ref": "1054"
+      }
+    ]
+  },
+  "issues": [],
+  "board": {
+    "asOf": "2025-12-15",
+    "decisions": [
+      {
+        "grade": 1,
+        "mode": "online_only",
+        "reason": "Physical attendance suspended through V. Classes move online.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Physical attendance suspended through V. Classes move online."
+          }
+        ]
+      },
+      {
+        "grade": 2,
+        "mode": "online_only",
+        "reason": "Physical attendance suspended through V. Classes move online.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Physical attendance suspended through V. Classes move online."
+          }
+        ]
+      },
+      {
+        "grade": 3,
+        "mode": "online_only",
+        "reason": "Physical attendance suspended through V. Classes move online.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Physical attendance suspended through V. Classes move online."
+          }
+        ]
+      },
+      {
+        "grade": 4,
+        "mode": "online_only",
+        "reason": "Physical attendance suspended through V. Classes move online.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Physical attendance suspended through V. Classes move online."
+          }
+        ]
+      },
+      {
+        "grade": 5,
+        "mode": "online_only",
+        "reason": "Physical attendance suspended through V. Classes move online.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Physical attendance suspended through V. Classes move online."
+          }
+        ]
+      },
+      {
+        "grade": 6,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Other grades continue under circular 1054."
+          },
+          {
+            "id": "1054",
+            "page": 1,
+            "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+          }
+        ]
+      },
+      {
+        "grade": 7,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Other grades continue under circular 1054."
+          },
+          {
+            "id": "1054",
+            "page": 1,
+            "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+          }
+        ]
+      },
+      {
+        "grade": 8,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Other grades continue under circular 1054."
+          },
+          {
+            "id": "1054",
+            "page": 1,
+            "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+          }
+        ]
+      },
+      {
+        "grade": 9,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Other grades continue under circular 1054."
+          },
+          {
+            "id": "1054",
+            "page": 1,
+            "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+          }
+        ]
+      },
+      {
+        "grade": 10,
+        "mode": "needs_review",
+        "reason": "Available circulars do not establish this grade’s mode. Check with the school.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Other grades continue under circular 1054."
+          },
+          {
+            "id": "1054",
+            "page": 1,
+            "note": "This grade is outside the stated scope of the hybrid rule."
+          }
+        ]
+      },
+      {
+        "grade": 11,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Other grades continue under circular 1054."
+          },
+          {
+            "id": "1054",
+            "page": 1,
+            "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+          }
+        ]
+      },
+      {
+        "grade": 12,
+        "mode": "needs_review",
+        "reason": "Available circulars do not establish this grade’s mode. Check with the school.",
+        "evidence": [
+          {
+            "id": "1056",
+            "page": 1,
+            "note": "Other grades continue under circular 1054."
+          },
+          {
+            "id": "1054",
+            "page": 1,
+            "note": "This grade is outside the stated scope of the hybrid rule."
+          }
+        ]
+      }
+    ]
+  },
+  "diff": {
+    "changedGrades": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "unchangedGrades": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "reviewGrades": [
+      10,
+      12
+    ]
+  }
+}

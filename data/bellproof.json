@@ -1,0 +1,323 @@
+{
+  "scope": "Historical Delhi Directorate of Education replay for a covered Delhi government school. Use only the supplied circulars issued through as_of. Labels are derived from the documents for testing, not current advisories. needs_review means the available documents do not establish the mode.",
+  "sources": [
+    {
+      "id": "1054",
+      "date": "2025-12-13",
+      "url": "https://www.edudel.nic.in/upload/upload_2025_26/1054_dt_13122025a.pdf",
+      "page": 1,
+      "summary": "Hybrid through IX and for XI, subject to online availability."
+    },
+    {
+      "id": "1056",
+      "date": "2025-12-15",
+      "url": "https://edudel.nic.in/upload/upload_2025_26/1056_dt_15122025.pdf",
+      "page": 1,
+      "summary": "Nursery through V move online. Other classes follow 1054."
+    },
+    {
+      "id": "1071",
+      "date": "2025-12-24",
+      "url": "https://edudel.nic.in/upload/upload_2025_26/1071_dt_24122025.PDF",
+      "page": 1,
+      "summary": "Hybrid through V where online is feasible. VI to XII attend in person."
+    }
+  ],
+  "cases": [
+    {
+      "as_of": "2025-12-13",
+      "grade": 1,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 2,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 3,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 4,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 5,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 6,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 7,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 8,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 9,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 10,
+      "expected_mode": "needs_review",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 11,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-13",
+      "grade": 12,
+      "expected_mode": "needs_review",
+      "evidence": [
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 1,
+      "expected_mode": "online_only",
+      "evidence": [
+        "1056"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 2,
+      "expected_mode": "online_only",
+      "evidence": [
+        "1056"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 3,
+      "expected_mode": "online_only",
+      "evidence": [
+        "1056"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 4,
+      "expected_mode": "online_only",
+      "evidence": [
+        "1056"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 5,
+      "expected_mode": "online_only",
+      "evidence": [
+        "1056"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 6,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1056",
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 7,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1056",
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 8,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1056",
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 9,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1056",
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 10,
+      "expected_mode": "needs_review",
+      "evidence": [
+        "1056",
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 11,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1056",
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-15",
+      "grade": 12,
+      "expected_mode": "needs_review",
+      "evidence": [
+        "1056",
+        "1054"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 1,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 2,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 3,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 4,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 5,
+      "expected_mode": "hybrid_where_feasible",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 6,
+      "expected_mode": "in_person",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 7,
+      "expected_mode": "in_person",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 8,
+      "expected_mode": "in_person",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 9,
+      "expected_mode": "in_person",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 10,
+      "expected_mode": "in_person",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 11,
+      "expected_mode": "in_person",
+      "evidence": [
+        "1071"
+      ]
+    },
+    {
+      "as_of": "2025-12-24",
+      "grade": 12,
+      "expected_mode": "in_person",
+      "evidence": [
+        "1071"
+      ]
+    }
+  ]
+}

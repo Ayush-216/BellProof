@@ -1,0 +1,96 @@
+[
+  {
+    "id": "1054",
+    "date": "2025-12-13",
+    "url": "https://www.edudel.nic.in/upload/upload_2025_26/1054_dt_13122025a.pdf",
+    "method": "reviewed_fixture",
+    "rules": [
+      {
+        "grades": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          11
+        ],
+        "mode": "hybrid_where_feasible",
+        "page": 1,
+        "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+      }
+    ]
+  },
+  {
+    "id": "1056",
+    "date": "2025-12-15",
+    "url": "https://edudel.nic.in/upload/upload_2025_26/1056_dt_15122025.pdf",
+    "method": "reviewed_fixture",
+    "rules": [
+      {
+        "grades": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "mode": "online_only",
+        "page": 1,
+        "note": "Physical attendance suspended through V. Classes move online."
+      },
+      {
+        "grades": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "mode": "inherit",
+        "page": 1,
+        "note": "Other grades continue under circular 1054.",
+        "ref": "1054"
+      }
+    ]
+  },
+  {
+    "id": "1071",
+    "date": "2025-12-24",
+    "url": "https://edudel.nic.in/upload/upload_2025_26/1071_dt_24122025.PDF",
+    "method": "reviewed_fixture",
+    "rules": [
+      {
+        "grades": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "mode": "hybrid_where_feasible",
+        "page": 1,
+        "note": "Hybrid instruction applies through V where feasible."
+      },
+      {
+        "grades": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "mode": "in_person",
+        "page": 1,
+        "note": "VI–IX and XI return to campus. X and XII continue in person."
+      }
+    ]
+  }
+]

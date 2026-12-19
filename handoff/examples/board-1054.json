@@ -1,0 +1,150 @@
+{
+  "revision": 1,
+  "asOf": "2025-12-13",
+  "decisions": [
+    {
+      "grade": 1,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 2,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 3,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 4,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 5,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 6,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 7,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 8,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 9,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 10,
+      "mode": "needs_review",
+      "reason": "Available circulars do not establish this grade’s mode. Check with the school.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "This grade is outside the stated scope of the hybrid rule."
+        }
+      ]
+    },
+    {
+      "grade": 11,
+      "mode": "hybrid_where_feasible",
+      "reason": "Hybrid instruction applies through IX and to XI where online learning is feasible.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "Hybrid instruction applies through IX and to XI where online learning is feasible."
+        }
+      ]
+    },
+    {
+      "grade": 12,
+      "mode": "needs_review",
+      "reason": "Available circulars do not establish this grade’s mode. Check with the school.",
+      "evidence": [
+        {
+          "id": "1054",
+          "page": 1,
+          "note": "This grade is outside the stated scope of the hybrid rule."
+        }
+      ]
+    }
+  ]
+}

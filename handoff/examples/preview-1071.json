@@ -1,0 +1,206 @@
+{
+  "draftId": "sample-2",
+  "baseRevision": 2,
+  "document": {
+    "id": "1071",
+    "date": "2025-12-24",
+    "url": "https://edudel.nic.in/upload/upload_2025_26/1071_dt_24122025.PDF",
+    "method": "reviewed_fixture",
+    "rules": [
+      {
+        "grades": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "mode": "hybrid_where_feasible",
+        "page": 1,
+        "note": "Hybrid instruction applies through V where feasible."
+      },
+      {
+        "grades": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "mode": "in_person",
+        "page": 1,
+        "note": "VI–IX and XI return to campus. X and XII continue in person."
+      }
+    ]
+  },
+  "issues": [],
+  "board": {
+    "asOf": "2025-12-24",
+    "decisions": [
+      {
+        "grade": 1,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through V where feasible.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "Hybrid instruction applies through V where feasible."
+          }
+        ]
+      },
+      {
+        "grade": 2,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through V where feasible.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "Hybrid instruction applies through V where feasible."
+          }
+        ]
+      },
+      {
+        "grade": 3,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through V where feasible.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "Hybrid instruction applies through V where feasible."
+          }
+        ]
+      },
+      {
+        "grade": 4,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through V where feasible.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "Hybrid instruction applies through V where feasible."
+          }
+        ]
+      },
+      {
+        "grade": 5,
+        "mode": "hybrid_where_feasible",
+        "reason": "Hybrid instruction applies through V where feasible.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "Hybrid instruction applies through V where feasible."
+          }
+        ]
+      },
+      {
+        "grade": 6,
+        "mode": "in_person",
+        "reason": "VI–IX and XI return to campus. X and XII continue in person.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "VI–IX and XI return to campus. X and XII continue in person."
+          }
+        ]
+      },
+      {
+        "grade": 7,
+        "mode": "in_person",
+        "reason": "VI–IX and XI return to campus. X and XII continue in person.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "VI–IX and XI return to campus. X and XII continue in person."
+          }
+        ]
+      },
+      {
+        "grade": 8,
+        "mode": "in_person",
+        "reason": "VI–IX and XI return to campus. X and XII continue in person.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "VI–IX and XI return to campus. X and XII continue in person."
+          }
+        ]
+      },
+      {
+        "grade": 9,
+        "mode": "in_person",
+        "reason": "VI–IX and XI return to campus. X and XII continue in person.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "VI–IX and XI return to campus. X and XII continue in person."
+          }
+        ]
+      },
+      {
+        "grade": 10,
+        "mode": "in_person",
+        "reason": "VI–IX and XI return to campus. X and XII continue in person.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "VI–IX and XI return to campus. X and XII continue in person."
+          }
+        ]
+      },
+      {
+        "grade": 11,
+        "mode": "in_person",
+        "reason": "VI–IX and XI return to campus. X and XII continue in person.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "VI–IX and XI return to campus. X and XII continue in person."
+          }
+        ]
+      },
+      {
+        "grade": 12,
+        "mode": "in_person",
+        "reason": "VI–IX and XI return to campus. X and XII continue in person.",
+        "evidence": [
+          {
+            "id": "1071",
+            "page": 1,
+            "note": "VI–IX and XI return to campus. X and XII continue in person."
+          }
+        ]
+      }
+    ]
+  },
+  "diff": {
+    "changedGrades": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "unchangedGrades": [],
+    "reviewGrades": []
+  }
+}

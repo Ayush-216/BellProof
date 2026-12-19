@@ -1,0 +1,14 @@
+[
+  {
+    "code": "STALE_DRAFT",
+    "message": "A newer advisory was published. Refresh and review again."
+  },
+  {
+    "code": "REVIEW_REQUIRED",
+    "message": "This document requires review before publication."
+  },
+  {
+    "code": "FORBIDDEN",
+    "message": "Only an administrator can publish."
+  }
+]
