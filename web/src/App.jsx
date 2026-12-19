@@ -1,0 +1,393 @@
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import { Bell, Moon, Repeat2, ShieldCheck, Sun, TriangleAlert, Users } from 'lucide-react';
+import { Toaster } from 'react-hot-toast';
+import { api, apiMode } from './api/client.js';
+import { clearDemoRole, defaultRouteForRole, readDemoRole, saveDemoRole } from './lib/role.js';
+import RoleGatePage, { AccessDeniedPage } from './pages/RoleGatePage.jsx';
+
+const FamilyPage = lazy(() => import('./pages/FamilyPage.jsx'));
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
+
+const LAST_BOARD_KEY = 'bellproof:last-board';
+const HISTORY_KEY = 'bellproof:history';
+const THEME_KEY = 'bellproof:theme';
+
+function readHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    if (Array.isArray(saved)) {
+      return saved.filter(
+        (entry) => Number.isInteger(entry?.revision) && typeof entry?.asOf === 'string',
+      );
+    }
+  } catch {
+    // start empty
+  }
+  return [];
+}
+
+function modesByGrade(board) {
+  return Object.fromEntries((board?.decisions ?? []).map((d) => [d.grade, d.mode]));
+}
+
+function readLastBoard() {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_BOARD_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function PageFallback() {
+  return (
+    <section aria-busy="true" aria-label="Loading BellProof">
+      <div className="skeleton h-56 w-full" />
+      <div className="mt-6 grid gap-5 md:grid-cols-2">
+        <div className="skeleton h-64 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    </section>
+  );
+}
+
+export default function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [role, setRole] = useState(readDemoRole);
+  const intendedPath = new URLSearchParams(location.search).get('next');
+  const safeIntendedPath =
+    intendedPath === '/family' || intendedPath === '/admin' ? intendedPath : null;
+  const [board, setBoard] = useState(null);
+  const [previousModes, setPreviousModes] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
+  const [loadError, setLoadError] = useState(null);
+  const [history, setHistory] = useState(readHistory);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
+  const boardRef = useRef(null);
+  const refreshSequence = useRef(0);
+
+  const selectRole = useCallback(
+    (nextRole) => {
+      saveDemoRole(nextRole);
+      setRole(nextRole);
+      navigate(safeIntendedPath ?? defaultRouteForRole(nextRole), { replace: true });
+    },
+    [navigate, safeIntendedPath],
+  );
+
+  const switchRole = useCallback(
+    (nextPath = null) => {
+      clearDemoRole();
+      setRole(null);
+      navigate(nextPath ? `/?next=${nextPath}` : '/', { replace: true });
+    },
+    [navigate],
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem(THEME_KEY, theme);
+  }, [theme]);
+
+  // Accept a board only if it is at least as new as the one on screen.
+  // Polling, tab focus, and cross-tab storage events can race; an older
+  // revision must never replace a newer published advisory.
+  const applyBoard = useCallback((incoming) => {
+    const current = boardRef.current;
+    if (current && incoming.revision < current.revision) return false;
+
+    if (current && incoming.revision > current.revision) {
+      setPreviousModes(modesByGrade(current));
+    } else if (!current) {
+      const last = readLastBoard();
+      if (last?.board && last.board.revision < incoming.revision) {
+        setPreviousModes(modesByGrade(last.board));
+      } else if (last?.previousModes) {
+        setPreviousModes(last.previousModes);
+      }
+    }
+
+    if (!current || incoming.revision > current.revision) {
+      setHistory((entries) => {
+        if (entries[0]?.revision === incoming.revision) return entries;
+        const next = [
+          { revision: incoming.revision, asOf: incoming.asOf, at: new Date().toISOString() },
+          ...entries.filter((entry) => entry.revision !== incoming.revision),
+        ].slice(0, 8);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+        return next;
+      });
+    }
+
+    boardRef.current = incoming;
+    setBoard(incoming);
+    setOffline(false);
+    setLoadError(null);
+    setLoading(false);
+    setLastUpdated(new Date());
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (board) {
+      localStorage.setItem(LAST_BOARD_KEY, JSON.stringify({ board, previousModes }));
+    }
+  }, [board, previousModes]);
+
+  const refresh = useCallback(async () => {
+    if (!role) return;
+    const sequence = ++refreshSequence.current;
+    try {
+      const incoming = await api.getBoard(role);
+      // A slower earlier request must not overwrite the state produced by
+      // a newer refresh, even when both happen to carry the same revision.
+      if (sequence === refreshSequence.current) applyBoard(incoming);
+    } catch (error) {
+      if (sequence !== refreshSequence.current) return;
+      setLoading(false);
+      if (boardRef.current) {
+        setOffline(true); // keep last known data, warn visibly
+      } else {
+        setLoadError(error);
+      }
+    }
+  }, [applyBoard, role]);
+
+  useEffect(() => {
+    if (!role) return undefined;
+    // Initial load plus polling; state updates happen after the await.
+    refresh();
+    const timer = setInterval(refresh, 2500);
+    const onFocus = () => refresh();
+    const onStorage = (event) => {
+      if (event.key === 'bellproof:mock-board') refresh();
+      if (event.key === HISTORY_KEY) setHistory(readHistory());
+      if (event.key === THEME_KEY && (event.newValue === 'dark' || event.newValue === 'light')) {
+        setTheme(event.newValue);
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [refresh, role]);
+
+  const navItems =
+    role === 'admin'
+      ? [
+          { to: '/family', label: 'Family', icon: Users },
+          { to: '/admin', label: 'Admin', icon: ShieldCheck },
+        ]
+      : role === 'parent'
+        ? [{ to: '/family', label: 'Family', icon: Users }]
+        : [];
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          style: {
+            background: 'var(--color-surface)',
+            color: 'var(--color-ink)',
+            border: '1px solid var(--color-line)',
+            borderRadius: '14px',
+            boxShadow: '0 16px 38px rgb(21 35 31 / 0.16)',
+          },
+        }}
+      />
+
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 sm:px-6 lg:px-8">
+          <Link
+            to={role ? defaultRouteForRole(role) : '/'}
+            className="flex items-center gap-3"
+            aria-label="BellProof home"
+          >
+            <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-white shadow-sm">
+              <Bell className="h-5 w-5" aria-hidden="true" />
+              <span className="absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[10px] font-extrabold text-white">
+                ✓
+              </span>
+            </span>
+            <span>
+              <span className="block font-display text-[1.45rem] leading-none font-bold tracking-tight">
+                Bell<span className="text-accent">Proof</span>
+              </span>
+              <span className="mt-1 block text-xs font-semibold tracking-wide text-muted">
+                Historical replay · Delhi · December 2025
+              </span>
+            </span>
+          </Link>
+
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            {role && board && (
+              <span className="hidden items-center gap-2 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-xs font-bold text-muted md:inline-flex">
+                <span
+                  className={`status-dot h-2 w-2 rounded-full ${offline ? 'bg-rust' : 'bg-leaf'}`}
+                />
+                Revision {board.revision}
+                {lastUpdated &&
+                  ` · checked ${lastUpdated.toLocaleTimeString('en-IN', {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}`}
+              </span>
+            )}
+
+            {role && (
+              <span className="hidden items-center gap-2 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-xs font-extrabold tracking-wide text-muted sm:inline-flex">
+                {role === 'admin' ? (
+                  <ShieldCheck className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
+                ) : (
+                  <Users className="h-3.5 w-3.5 text-navy" aria-hidden="true" />
+                )}
+                {role === 'admin' ? 'ADMIN ROLE' : 'PARENT ROLE'}
+              </span>
+            )}
+
+            {navItems.length > 0 && (
+              <nav
+                aria-label="Role views"
+                className="flex rounded-full border border-line bg-paper p-1"
+              >
+                {navItems.map(({ to, label, icon: Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    className={({ isActive }) =>
+                      `inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold transition-colors sm:px-4 ${
+                        isActive ? 'bg-primary text-white shadow-sm' : 'text-muted hover:text-ink'
+                      }`
+                    }
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    {label}
+                  </NavLink>
+                ))}
+              </nav>
+            )}
+
+            {role && (
+              <button
+                type="button"
+                onClick={() => switchRole()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted transition-colors hover:border-accent hover:text-ink"
+              >
+                <Repeat2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Switch role
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
+              aria-pressed={theme === 'dark'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-paper transition-transform duration-150 hover:border-accent active:scale-[0.82]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4.5 w-4.5" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4.5 w-4.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {apiMode === 'mock' && (
+          <p className="border-t border-line bg-ochre-soft px-4 py-1.5 text-center text-[13px] font-bold text-ochre">
+            Mock data — the API is not connected. Publications are stored in this browser only.
+          </p>
+        )}
+        {role && offline && board && (
+          <p className="flex items-center justify-center gap-2 border-t border-line bg-rust-soft px-4 py-1.5 text-center text-[13px] font-bold text-rust">
+            <TriangleAlert className="h-4 w-4" aria-hidden="true" />
+            Cannot reach the API. Showing the last known advisory, revision {board.revision}.
+          </p>
+        )}
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <Suspense fallback={<PageFallback />}>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                role ? (
+                  <Navigate to={safeIntendedPath ?? defaultRouteForRole(role)} replace />
+                ) : (
+                  <RoleGatePage intendedPath={safeIntendedPath} onSelect={selectRole} />
+                )
+              }
+            />
+            <Route
+              element={
+                <Outlet
+                  context={{
+                    board,
+                    previousModes,
+                    loading,
+                    loadError,
+                    refresh,
+                    applyBoard,
+                    history,
+                    lastUpdated,
+                    role,
+                    switchRole,
+                  }}
+                />
+              }
+            >
+              <Route
+                path="/family"
+                element={role ? <FamilyPage /> : <Navigate to="/?next=/family" replace />}
+              />
+              <Route
+                path="/admin"
+                element={
+                  role === 'admin' ? (
+                    <AdminPage />
+                  ) : role === 'parent' ? (
+                    <AccessDeniedPage onSwitchRole={() => switchRole('/admin')} />
+                  ) : (
+                    <Navigate to="/?next=/admin" replace />
+                  )
+                }
+              />
+              <Route
+                path="*"
+                element={<Navigate to={role ? defaultRouteForRole(role) : '/'} replace />}
+              />
+            </Route>
+          </Routes>
+        </Suspense>
+      </main>
+
+      <footer className="border-t border-line bg-surface">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6 lg:px-8">
+          <p>Historical replay of Delhi Directorate of Education circulars, December 2025.</p>
+          <p>
+            Demo role gate only — not login or identity proof. Fictional profiles; no messages are
+            sent.
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
