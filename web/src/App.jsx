@@ -1,3 +1,4 @@
+import AccountGate from './pages/AccountGate.jsx';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { Bell, Moon, Repeat2, ShieldCheck, Sun, TriangleAlert, Users } from 'lucide-react';
@@ -58,8 +59,17 @@ function PageFallback() {
 }
 
 export default function App() {
+  if (apiMode === 'mock') return <Dashboard />;
+  return (
+    <AccountGate>
+      {(account, logout) => <Dashboard key={account.binding} account={account} logout={logout} />}
+    </AccountGate>
+  );
+}
+function Dashboard({ account, logout }) {
   const navigate = useNavigate();
-  const [role, setRole] = useState(readDemoRole);
+  const [demoRole, setRole] = useState(() => (account ? null : readDemoRole()));
+  const role = account?.role ?? demoRole;
 
   const [board, setBoard] = useState(null);
   const [previousModes, setPreviousModes] = useState({});
@@ -82,10 +92,11 @@ export default function App() {
   );
 
   const switchRole = useCallback(() => {
+    if (account) return logout();
     clearDemoRole();
     setRole(null);
     navigate('/', { replace: true });
-  }, [navigate]);
+  }, [account, logout, navigate]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -245,6 +256,7 @@ export default function App() {
                 ) : (
                   <Users className="h-3.5 w-3.5 text-navy" aria-hidden="true" />
                 )}
+                {account && account.username + ' / '}
                 {role === 'admin' ? 'ADMIN ROLE' : 'PARENT ROLE'}
               </span>
             )}
@@ -278,7 +290,7 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-2 text-xs font-extrabold text-muted transition-colors hover:border-accent hover:text-ink"
               >
                 <Repeat2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Switch role
+                {account ? 'Sign out' : 'Switch role'}
               </button>
             )}
 
@@ -337,7 +349,7 @@ export default function App() {
                     history,
                     lastUpdated,
                     role,
-                    switchRole,
+                    account,
                   }}
                 />
               }
@@ -358,7 +370,7 @@ export default function App() {
                   canAccessRoute(role, '/admin') ? (
                     <AdminPage />
                   ) : role === 'parent' ? (
-                    <AccessDeniedPage onSwitchRole={() => switchRole()} />
+                    <AccessDeniedPage onSwitchRole={() => switchRole()} authenticated={!!account} />
                   ) : (
                     <Navigate to="/" replace />
                   )
@@ -376,10 +388,7 @@ export default function App() {
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6 lg:px-8">
           <p>Historical replay of Delhi Directorate of Education circulars, December 2025.</p>
-          <p>
-            Demo role gate only — not login or identity proof. Fictional profiles; no messages are
-            sent.
-          </p>
+          <p>Local workspace. No messages are sent.</p>
         </div>
       </footer>
     </div>

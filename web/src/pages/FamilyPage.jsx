@@ -1,3 +1,4 @@
+import { api } from '../api/client.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CircleHelp, Plus, ShieldCheck } from 'lucide-react';
@@ -6,7 +7,6 @@ import { classLabel, formatDate } from '../lib/format.js';
 import { modeMeta } from '../lib/modes.js';
 import { randomId } from '../lib/id.js';
 
-const CHILDREN_KEY = 'bellproof:children';
 const MAX_CHILDREN = 4;
 const DEFAULT_CHILDREN = [
   { id: 'child-1', label: 'Child 1', name: 'Aarav', grade: 3 },
@@ -36,35 +36,57 @@ function normalizeChildren(value) {
   return normalized.length ? normalized : DEFAULT_CHILDREN;
 }
 
-function readChildren() {
-  try {
-    return normalizeChildren(JSON.parse(localStorage.getItem(CHILDREN_KEY)));
-  } catch {
-    return DEFAULT_CHILDREN;
-  }
-}
-
 export default function FamilyPage() {
-  const { board, previousModes, loading, loadError, refresh } = useOutletContext();
-  const [children, setChildren] = useState(readChildren);
-
+  const { account, board, previousModes, loading, loadError, refresh } = useOutletContext();
+  const [children, setChildren] = useState(DEFAULT_CHILDREN);
+  const [saved, setSaved] = useState(DEFAULT_CHILDREN);
+  const [version, setVersion] = useState(account ? null : 0);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState('');
+  const dirty = saved !== children;
   useEffect(() => {
-    localStorage.setItem(CHILDREN_KEY, JSON.stringify(children));
-  }, [children]);
-
-  useEffect(() => {
-    const onStorage = (event) => {
-      if (event.key !== CHILDREN_KEY || !event.newValue) return;
-      try {
-        setChildren(normalizeChildren(JSON.parse(event.newValue)));
-      } catch {
-        // Keep the profiles already on screen if another tab wrote bad data.
-      }
+    if (!account) return;
+    let active = true;
+    api.family().then(
+      (data) => {
+        if (!active) return;
+        const profiles = normalizeChildren(data.children);
+        setSaved(profiles);
+        setChildren(profiles);
+        setVersion(data.version);
+      },
+      (err) => {
+        if (active) setProblem(err.message);
+      },
+    );
+    return () => {
+      active = false;
     };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-
+  }, [account]);
+  useEffect(() => {
+    if (!account || !dirty) return;
+    function warn(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, account]);
+  async function save() {
+    setSaving(true);
+    setProblem('');
+    try {
+      const result = await api.saveFamily(version, children);
+      const profiles = normalizeChildren(result.children);
+      setVersion(result.version);
+      setSaved(profiles);
+      setChildren(profiles);
+    } catch (err) {
+      setProblem(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
   const decisionsByGrade = useMemo(
     () => new Map((board?.decisions ?? []).map((decision) => [decision.grade, decision])),
     [board],
@@ -113,6 +135,12 @@ export default function FamilyPage() {
             .map((child, index) => ({ ...child, label: `Child ${index + 1}` })),
     );
 
+  if (version === null)
+    return (
+      <p className="panel p-6" role="status">
+        {problem || 'Loading family profiles...'}
+      </p>
+    );
   if (loading && !board) {
     return (
       <section aria-busy="true" aria-label="Loading the published advisory">
@@ -209,73 +237,99 @@ export default function FamilyPage() {
         )}
       </div>
 
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="font-display text-3xl font-bold tracking-tight">Your children</h2>
-          <p className="mt-1 text-muted">
-            Names are fictional demo profiles stored only in this browser.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {!children.some((child) => child.grade === 10) && children.length < MAX_CHILDREN && (
-            <button
-              type="button"
-              onClick={() => addChild(10)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-surface px-3.5 py-2.5 text-sm font-extrabold text-primary-text transition-colors hover:bg-leaf-soft"
-            >
-              Inspect Class X
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-          {children.length < MAX_CHILDREN && (
-            <button
-              type="button"
-              onClick={() => addChild(1)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2.5 text-sm font-extrabold text-white transition-colors hover:bg-primary-strong"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Add a child
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        {children.map((child) => (
-          <ChildCard
-            key={child.id}
-            child={child}
-            decision={decisionsByGrade.get(child.grade)}
-            asOf={board.asOf}
-            previousMode={previousModes[child.grade]}
-            onGradeChange={changeGrade}
-            onNameChange={changeName}
-            onRemove={removeChild}
-            canRemove={children.length > 1}
-          />
-        ))}
-      </div>
-
-      {!children.some((child) => child.grade === 10) && (
-        <button
-          type="button"
-          onClick={() => children.length < MAX_CHILDREN && addChild(10)}
-          disabled={children.length >= MAX_CHILDREN}
-          className="panel mt-5 flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rust-soft text-rust">
-            <CircleHelp className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="flex-1">
-            <strong className="block">Have a Class X student?</strong>
-            <span className="text-sm text-muted">
-              Inspect the grade the early circulars leave unresolved. BellProof says “check with the
-              school” instead of inventing an answer.
-            </span>
-          </span>
-          <ArrowRight className="h-5 w-5 shrink-0 text-primary-text" aria-hidden="true" />
-        </button>
+      {problem && (
+        <p role="alert" className="mt-4 text-rust">
+          {problem}
+        </p>
       )}
+      {account && dirty && (
+        <p role="status" className="mt-4 font-bold text-primary-text">
+          Unsaved changes. Save profiles before signing out.
+        </p>
+      )}
+      <fieldset disabled={saving}>
+        <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-display text-3xl font-bold tracking-tight">Your children</h2>
+            <p className="mt-1 text-muted">
+              {account
+                ? version === 0
+                  ? 'Edit these example profiles and save them to your account.'
+                  : 'Profiles are private to your account.'
+                : 'Fictional example profiles.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {account && (
+              <button
+                type="button"
+                className="rounded-xl bg-primary px-4 py-2 font-bold text-white disabled:opacity-60"
+                disabled={saving || (!dirty && version > 0)}
+                onClick={save}
+              >
+                {saving ? 'Saving...' : dirty || !version ? 'Save profiles' : 'Profiles saved'}
+              </button>
+            )}
+            {!children.some((child) => child.grade === 10) && children.length < MAX_CHILDREN && (
+              <button
+                type="button"
+                onClick={() => addChild(10)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-surface px-3.5 py-2.5 text-sm font-extrabold text-primary-text transition-colors hover:bg-leaf-soft"
+              >
+                Inspect Class X
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+            {children.length < MAX_CHILDREN && (
+              <button
+                type="button"
+                onClick={() => addChild(1)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2.5 text-sm font-extrabold text-white transition-colors hover:bg-primary-strong"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add a child
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-5 md:grid-cols-2">
+          {children.map((child) => (
+            <ChildCard
+              key={child.id}
+              child={child}
+              decision={decisionsByGrade.get(child.grade)}
+              asOf={board.asOf}
+              previousMode={previousModes[child.grade]}
+              onGradeChange={changeGrade}
+              onNameChange={changeName}
+              onRemove={removeChild}
+              canRemove={children.length > 1}
+            />
+          ))}
+        </div>
+
+        {!children.some((child) => child.grade === 10) && (
+          <button
+            type="button"
+            onClick={() => children.length < MAX_CHILDREN && addChild(10)}
+            disabled={children.length >= MAX_CHILDREN}
+            className="panel mt-5 flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rust-soft text-rust">
+              <CircleHelp className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="flex-1">
+              <strong className="block">Have a Class X student?</strong>
+              <span className="text-sm text-muted">
+                Inspect the grade the early circulars leave unresolved. BellProof says “check with
+                the school” instead of inventing an answer.
+              </span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-primary-text" aria-hidden="true" />
+          </button>
+        )}
+      </fieldset>
     </section>
   );
 }

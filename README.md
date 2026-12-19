@@ -9,11 +9,20 @@ npm run dev
 
 Open http://127.0.0.1:5173 and press Ctrl+C in the terminal to stop both processes. The Express server listens on 127.0.0.1:4188. Keep this port aligned with web/vite.config.js. The launcher runs each service from its own directory. Vite reloads frontend changes. Restart the launcher after backend or environment changes.
 
-This is a local historical replay. X-Demo-Role is a demo selector. Keep the services on loopback. React uses Express through the Vite proxy by default. Open separate parent and admin tabs. Preview 1056, review the extraction checks (in AI mode), then hold to publish. Upload data/1071.pdf and repeat. The parent board polls for published revisions. Admin history includes resets and previous runs.
+## Local accounts
+
+Keep both servers on loopback. Restart both after upgrading. The default HTTP app requires sign-in. In the registration form choose a username (3-40 letters, digits, dots, underscores or hyphens) and a password of 12-128 characters.
+
+- Parent: leave the invite empty. Replace the fictional examples and click **Save profiles**. A fresh browser signed in to this same server can load them. Older browser-only profiles are not imported because they have no verified owner. Reload before editing if another browser saved changes.
+- Admin: run **npm run admin-invite** in another terminal in this project on the server machine. Keep the one-time code private. Use **Create an account** and **Have an admin invitation?** within 15 minutes. Use a distinct username. The command uses the same api/.env database as the API. There is no default administrator or password recovery.
+- Use separate browser profiles or a private window for simultaneous parent and admin sessions. Cookies are shared between ordinary tabs. Sign out on shared computers. Sessions expire after eight hours or on sign-out.
+- SQLite holds password verifiers, accounts, profiles and advisory history on this machine. Protect the database and backups. This is a local historical replay. Use fictional names. No email verification or cloud synchronization is configured.
+
+Preview 1056, then hold to publish. Upload data/1071.pdf and repeat. The parent board polls for published revisions. Admin history includes resets and previous runs.
 
 ## Local HTTP contract
 
-Send X-Demo-Role with parent or admin. Cedar checks the role before parsing uploads. This header is user-controlled and provides no authentication. Do not expose this demonstration publicly without replacing it with verified identity.
+POST /api/register and /api/login accept username and password. Registration optionally accepts invite. GET /api/session restores the account. Use the HTTP-only session cookie and send X-Session with the returned binding on protected calls. Send X-BellProof set to 1 on writes. POST /api/logout revokes the session. Cedar uses the server's account role for advisory actions. GET and PUT /api/family are parent-only. PUT requires the last version and an array of one to four children with id, name and grade. A stale save returns 409.
 
 | Method and path | Role | Input and successful result |
 | --- | --- | --- |
@@ -30,6 +39,7 @@ Errors contain code and message. Invalid input returns 400, forbidden actions 40
 
 ## Local configuration
 
+- The API processes the three approved PDFs locally with reviewed rules by default. Even an existing AI_MODE=gemini setting alone cannot enable outbound extraction. Only set ALLOW_EXTERNAL_EXTRACTION=true with a chosen AI_MODE after approving external processing of circular text. This switch governs the app server. Do not run standalone online provider tools for private data.
 - api/.env is optional. Defaults are reviewed mode, port 4188 and a local SQLite file under api/database. Use api/.env.example for provider settings. Keep keys in the API environment only.
 - web/.env.local is optional. See web/.env.example for VITE_API_MODE and VITE_API_BASE_URL. Use mock only for standalone UI development. VITE_ variables are public.
 - Place the original team kit PDFs 1054.pdf, 1056.pdf and 1071.pdf in data/ for intake tests and PDF verification. Git ignores these files. The JSON fixtures are tracked.

@@ -123,8 +123,6 @@ export default function AdminPage() {
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState(null);
   const [dragActive, setDragActive] = useState(false);
-  const [accessCheck, setAccessCheck] = useState(null);
-  const [accessChecking, setAccessChecking] = useState(false);
   const fileInput = useRef(null);
   const previewSequence = useRef(0);
 
@@ -207,23 +205,6 @@ export default function AdminPage() {
       return setFileError(`This file is ${formatBytes(selected.size)}. The limit is 15 MiB.`);
     }
     setFile(selected);
-  }
-
-  async function checkParentAccess() {
-    setAccessChecking(true);
-    setAccessCheck('Checking…');
-    try {
-      await api.preview({ sampleId: '1056', role: 'parent' });
-      setAccessCheck('Unexpected: the parent role was allowed to preview. Tell Ayush.');
-    } catch (checkError) {
-      setAccessCheck(
-        checkError.status === 403
-          ? `Parent role denied as expected (403 ${checkError.code}): ${checkError.message}`
-          : `Parent check returned ${checkError.status || 'no response'} ${checkError.code}: ${checkError.message}`,
-      );
-    } finally {
-      setAccessChecking(false);
-    }
   }
 
   if (loading && !board) {
@@ -776,7 +757,7 @@ export default function AdminPage() {
             </>
           )}
           <p className="mt-4 text-sm text-muted">
-            To check the published advisory, open BellProof in another tab and choose Parent.
+            To check the published advisory, sign in as a parent in a separate browser profile.
           </p>
         </section>
 
@@ -819,27 +800,6 @@ export default function AdminPage() {
               </div>
             </div>
           )}
-
-          <div className="mt-5 border-t border-line pt-5">
-            <button
-              type="button"
-              onClick={checkParentAccess}
-              disabled={accessChecking || previewing !== null || publishing}
-              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-sm font-extrabold transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {accessChecking && (
-                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-              )}
-              Check parent access is denied
-            </button>
-            {accessCheck && (
-              <p className="mt-2.5 text-sm leading-relaxed text-muted">{accessCheck}</p>
-            )}
-            <p className="mt-3 text-sm leading-relaxed text-muted">
-              Two-tab check: preview the same circular in two admin tabs, publish in one, then try
-              the other. The second must return 409 and leave parents unchanged.
-            </p>
-          </div>
         </section>
       </div>
     </section>

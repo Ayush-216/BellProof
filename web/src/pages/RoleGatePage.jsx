@@ -104,7 +104,7 @@ export default function RoleGatePage({ onSelect }) {
   );
 }
 
-export function AccessDeniedPage({ onSwitchRole }) {
+export function AccessDeniedPage({ onSwitchRole, authenticated }) {
   return (
     <section className="panel rise-in mx-auto max-w-2xl p-7 text-center sm:p-10">
       <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-rust-soft text-rust">
@@ -129,7 +129,7 @@ export function AccessDeniedPage({ onSwitchRole }) {
           onClick={onSwitchRole}
           className="inline-flex items-center gap-2 rounded-xl border border-primary bg-surface px-4 py-2.5 text-sm font-extrabold text-primary-text hover:bg-leaf-soft"
         >
-          Switch demo role
+          {authenticated ? 'Sign out' : 'Switch demo role'}
         </button>
       </div>
     </section>

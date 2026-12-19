@@ -29,7 +29,7 @@ const preview = {
 it('previews samples and multipart uploads with the extended timeout and displays source evidence', async () => {
   expect(apiMode).toBe('http');
   http.post.mockResolvedValue({ data: preview });
-  const options = { headers: { 'X-Demo-Role': 'admin' }, timeout: 45000 };
+  const options = { headers: { 'X-BellProof': '1', 'X-Session': '' }, timeout: 45000 };
   const draft = await api.preview({ sampleId: '1056', role: 'admin' });
   expect(http.post).toHaveBeenCalledWith('/preview', { sampleId: '1056' }, options);
   await api.preview({ file: new File(['pdf'], 'a.pdf'), role: 'admin' });
@@ -73,5 +73,7 @@ it('retries malformed history and lists newest revisions first', async () => {
   render(<ServerHistory />);
   await userEvent.click(await screen.findByRole('button', { name: 'Retry history' }));
   expect((await screen.findAllByRole('listitem'))[0]).toHaveTextContent('Revision 2');
-  expect(http.get).toHaveBeenCalledWith('/history', { headers: { 'X-Demo-Role': 'admin' } });
+  expect(http.get).toHaveBeenCalledWith('/history', {
+    headers: { 'X-BellProof': '1', 'X-Session': '' },
+  });
 });

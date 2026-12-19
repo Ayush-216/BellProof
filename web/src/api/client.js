@@ -47,16 +47,25 @@ async function call(request) {
     const response = await request;
     return response.data;
   } catch (error) {
-    throw normalize(error);
+    const failure = normalize(error);
+    if (failure.code === 'SESSION_EXPIRED')
+      window.dispatchEvent(new window.Event('bellproof:expired'));
+    throw failure;
   }
 }
 
-const roleHeader = (role) => ({ headers: { 'X-Demo-Role': role } });
+let binding = '';
+const optionsForSession = () => ({ headers: { 'X-BellProof': '1', 'X-Session': binding } });
+async function remember(request) {
+  const user = await call(request);
+  binding = user?.binding ?? '';
+  return user;
+}
 
 const httpApi = {
-  getBoard: (role) => call(http.get('/board', roleHeader(role))),
-  preview: ({ sampleId, file, role }) => {
-    const options = { ...roleHeader(role), timeout: 45000 };
+  getBoard: () => call(http.get('/board', optionsForSession())),
+  preview: ({ sampleId, file }) => {
+    const options = { ...optionsForSession(), timeout: 45000 };
     if (file) {
       const form = new FormData();
       form.append('file', file);
@@ -64,16 +73,29 @@ const httpApi = {
     }
     return call(http.post('/preview', { sampleId }, options));
   },
-  publish: ({ draftId, baseRevision, role }) =>
-    call(http.post('/publish', { draftId, baseRevision }, roleHeader(role))),
-  reset: (role) => call(http.post('/reset', {}, roleHeader(role))),
+  publish: ({ draftId, baseRevision }) =>
+    call(http.post('/publish', { draftId, baseRevision }, optionsForSession())),
+  reset: () => call(http.post('/reset', {}, optionsForSession())),
 };
 
 const implementation = apiMode === 'http' ? httpApi : mockApi;
 
 export const api = {
+  session: () => remember(http.get('/session')),
+  authenticate: (register, data) =>
+    remember(http.post(register ? '/register' : '/login', data, optionsForSession())),
+  logout: () => remember(http.post('/logout', {}, optionsForSession())),
+  family: () => call(http.get('/family', optionsForSession())),
+  saveFamily: (version, children) =>
+    call(
+      http.put(
+        '/family',
+        { version, children: children.map(({ id, name, grade }) => ({ id, name, grade })) },
+        optionsForSession(),
+      ),
+    ),
   async getHistory() {
-    return validateHistory(await call(http.get('/history', roleHeader('admin'))));
+    return validateHistory(await call(http.get('/history', optionsForSession())));
   },
   async getBoard(role) {
     return validateBoard(await implementation.getBoard(role));
