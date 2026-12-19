@@ -1,38 +1,45 @@
-import express from 'express'
-import { createAdminRoutes, apiError } from './admin.js'
-import helmet from 'helmet'
-import { authorize } from './middleware/authorize.js'
+import { createIntake } from './ai/intake.js';
+import { accountRoutes } from './auth.js';
+import express from 'express';
+import { createAdminRoutes, apiError } from './admin.js';
+import helmet from 'helmet';
+import { authorize } from './middleware/authorize.js';
 
 function unavailable(req, res) {
-  res.status(501).json({ code: 'NOT_IMPLEMENTED', message: 'This operation is not enabled yet.' })
+  res.status(501).json({ code: 'NOT_IMPLEMENTED', message: 'This operation is not enabled yet.' });
 }
 
 export function createApp({
-  store, ingest, readBoard = store?.readBoard, source = 'sqlite',
-  adminRoutes = store ? createAdminRoutes({ store, ingest }) : {}
+  store,
+  ingest = createIntake({ env: {} }),
+  identity,
+  readBoard = store?.readBoard,
+  source = 'sqlite',
+  adminRoutes = store ? createAdminRoutes({ store, ingest }) : {},
 }) {
-  const app = express()
-  app.use(helmet())
-  app.disable('etag')
+  const app = express();
+  app.use(helmet());
+  app.disable('etag');
 
-  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
-  app.get('/api/history', authorize('history'), adminRoutes.history ?? unavailable)
+  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.use('/api', identity ?? accountRoutes(store.accounts));
+  app.get('/api/history', authorize('history'), adminRoutes.history ?? unavailable);
 
   app.get('/api/board', authorize('read'), async (req, res) => {
-    const board = await readBoard()
-    res.set('X-Board-Source', source)
-    res.json(board)
-  })
+    const board = await readBoard();
+    res.set('X-Board-Source', source);
+    res.json(board);
+  });
 
   for (const action of ['preview', 'publish', 'reset']) {
-    app.post(`/api/${action}`, authorize(action), adminRoutes[action] ?? unavailable)
+    app.post(`/api/${action}`, authorize(action), adminRoutes[action] ?? unavailable);
   }
 
   app.use((req, res) => {
-    res.status(404).json({ code: 'NOT_FOUND', message: 'Unknown API route.' })
-  })
+    res.status(404).json({ code: 'NOT_FOUND', message: 'Unknown API route.' });
+  });
 
-  app.use(apiError)
+  app.use(apiError);
 
-  return app
+  return app;
 }

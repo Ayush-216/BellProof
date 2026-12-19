@@ -54,11 +54,11 @@ export function createAdminRoutes({ store, ingest }) {
     publish: [json, (req, res) => {
       const input = publication.safeParse(req.body)
       if (!input.success) return badRequest(res, 'Send only the draft ID and its base revision.')
-      res.json(store.publish({ ...input.data, actor: res.locals.role }))
+      res.json(store.publish({ ...input.data, actor: res.locals.user.username }))
     }],
     reset: [json, (req, res) => {
       if (!resetBody.safeParse(req.body).success) return badRequest(res, 'Send an empty JSON object to reset.')
-      res.json(store.reset(res.locals.role))
+      res.json(store.reset(res.locals.user.username))
     }]
   }
 }
@@ -73,7 +73,7 @@ export function apiError(error, req, res, next) {
     const status = { STALE_DRAFT: 409, OUT_OF_ORDER: 409, DRAFT_NOT_FOUND: 404, REVIEW_REQUIRED: 422 }[error.code]
     if (status) return res.status(status).json({ code: error.code, message: error.message })
   }
-  if (error.code === 'REVIEW_REQUIRED' && res.locals.role === 'admin') {
+  if (error.code === 'REVIEW_REQUIRED' && res.locals.user?.role === 'admin') {
     if (error.failure === 'timeout') {
       return res.status(504).json({ code: 'TIMEOUT', message: 'Document extraction timed out.' })
     }

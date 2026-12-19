@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import request from 'supertest'
-import { createApp } from '../app.js'
+import { createApp } from '../testIdentity.js'
 import { openStore } from './store.js'
 
 function example(name) {

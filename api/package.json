@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "node --watch server.js",
+    "admin-invite": "node invite.js",
     "start": "node server.js",
     "test": "node --test",
     "ai:reports": "node ai/reports.js",

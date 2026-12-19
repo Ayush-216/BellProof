@@ -24,13 +24,12 @@ export function isAllowed(role, action) {
 
 export function authorize(action) {
   return (req, res, next) => {
-    // Only for the loopback demo. A hosted app needs a verified identity here.
-    const role = req.get('X-Demo-Role')
+    const role = res.locals.user?.role
     res.set('Cache-Control', 'no-store')
     if (!isAllowed(role, action)) {
       return res.status(403).json({
         code: 'FORBIDDEN',
-        message: 'This action is unavailable for the selected demo role.'
+        message: 'This action is unavailable for this account.'
       })
     }
     res.locals.role = role

@@ -1,3 +1,4 @@
+import {accounts} from './accounts.js'
 import { resolveBoard } from '../../engine/index.js'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -124,6 +125,7 @@ export function openStore(path = './database/bellproof.sqlite') {
   }
 
   return {
+    accounts: accounts(db,write),
     readBoard, documentsAt, saveDraft, publish, history,
     reset: actor => write(() => append(loadBaseline(), 'reset', actor)),
     close: () => db.close()

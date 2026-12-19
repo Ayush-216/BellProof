@@ -12,6 +12,7 @@
     "web"
   ],
   "scripts": {
+    "admin-invite": "npm run admin-invite --workspace api",
     "dev": "node scripts/dev.js",
     "test": "npm test --workspaces",
     "build": "npm run build --workspace web",

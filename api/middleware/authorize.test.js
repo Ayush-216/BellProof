@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import request from 'supertest'
-import { createApp } from '../app.js'
+import { createApp } from '../testIdentity.js'
 import { openStore } from '../database/store.js'
 import { isAllowed } from './authorize.js'
 

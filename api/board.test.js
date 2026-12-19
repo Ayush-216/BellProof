@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import request from 'supertest'
-import { createApp } from './app.js'
+import { createApp } from './testIdentity.js'
 
 const url = new URL('../data/fixtures/board-1054.json', import.meta.url)
 const baseline = JSON.parse(await readFile(url, 'utf8'))
