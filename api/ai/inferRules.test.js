@@ -119,3 +119,80 @@ test('evaluation accepts equivalent grouping and detects wrong scope, mode, page
     assert.ok(changes.includes(field))
   }
 })
+
+const google = { AI_MODE: 'gemini', GEMINI_API_KEY: 'fake-test-key' }
+const fallback = { ...env, ...google, AI_MODE: 'bedrock-fallback' }
+const denied = { async send() {
+  throw Object.assign(new Error('Operation not allowed'), { name: 'ValidationException' })
+} }
+function generated(value = proposal, finishReason = 'STOP') {
+  return Response.json({
+    candidates: [{ finishReason, content: { parts: [{ text: JSON.stringify(value) }] } }],
+    usageMetadata: { promptTokenCount: 101, candidatesTokenCount: 19 }
+  })
+}
+
+test('Gemini requires a key and rejects malformed model IDs', () => {
+  assert.throws(() => configuredInference({ env: { AI_MODE: 'gemini' } }))
+  assert.throws(() => configuredInference({ env: { ...google, GEMINI_MODEL_ID: '../bad' } }))
+  assert.throws(() => configuredInference({ env: { ...google, AI_MODE: 'bedrock-fallback' } }))
+})
+
+test('direct Gemini sends pages only, protects the key and caches validated output', async () => {
+  const calls = []
+  const usage = []
+  const request = async (url, options) => {
+    calls.push({ url, options })
+    return generated()
+  }
+  const infer = configuredInference({ env: google, request, onUsage: event => usage.push(event) })
+  assert.deepEqual(await infer({ pages }), proposal)
+  assert.deepEqual(await infer({ pages }), proposal)
+  assert.equal(calls.length, 1)
+  const [{ url, options }] = calls
+  assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent')
+  assert.equal(options.headers['x-goog-api-key'], google.GEMINI_API_KEY)
+  assert.equal(options.redirect, 'error')
+  assert.ok(!options.body.includes(google.GEMINI_API_KEY))
+  const body = JSON.parse(options.body)
+  assert.deepEqual(JSON.parse(body.contents[0].parts[0].text), pages)
+  assert.equal(body.generationConfig.responseMimeType, 'application/json')
+  assert.deepEqual(usage, [{ inputTokens: 101, outputTokens: 19 }])
+})
+
+test('opt-in fallback handles the observed AWS restriction and shares the call limit', async () => {
+  const attempts = []
+  const infer = configuredInference({ env: fallback, client: denied, request: async () => generated(),
+    onAttempt: provider => attempts.push(provider) })
+  for (let n = 0; n < 5; n++) {
+    assert.deepEqual(await infer({ pages: [{ page: 1, text: pages[0].text + n }] }), proposal)
+  }
+  await assert.rejects(infer({ pages }), /limit reached/)
+  assert.deepEqual(attempts, Array(5).fill(['bedrock', 'gemini']).flat())
+})
+
+test('Bedrock success, invalid output, guardrail blocks and explicit Bedrock mode never call Google', async () => {
+  let calls = 0
+  const request = async () => { calls++; return generated() }
+  const queue = [response('bad'), { ...response(), stopReason: 'guardrail_intervened' }, response()]
+  const infer = configuredInference({ env: fallback, client: { send: async () => queue.shift() }, request })
+  await assert.rejects(infer({ pages }), /invalid JSON/)
+  await assert.rejects(infer({ pages }), /blocked/)
+  assert.deepEqual(await infer({ pages }), proposal)
+  await assert.rejects(configuredInference({ env, client: denied, request })({ pages }), /ValidationException/)
+  assert.equal(calls, 0)
+})
+
+test('Gemini failures, unsupported evidence and truncated output require review without leaking secrets', async () => {
+  for (const request of [
+    async () => { throw new Error(google.GEMINI_API_KEY) },
+    async () => new Response(google.GEMINI_API_KEY, { status: 429 }),
+    async () => generated(proposal, 'MAX_TOKENS'),
+    async () => generated({ ...proposal, rules: [{ ...online, note: 'This excerpt is invented.' }] }),
+    async () => Response.json({ candidates: [] })
+  ]) {
+    const infer = configuredInference({ env: google, request })
+    await assert.rejects(infer({ pages }), error =>
+      error.code === 'REVIEW_REQUIRED' && !error.message.includes(google.GEMINI_API_KEY))
+  }
+})
