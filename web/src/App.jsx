@@ -1,3 +1,5 @@
+import CognitoGate from './pages/CognitoGate.jsx';
+import { cognitoEnabled } from './api/cognito.js';
 import AccountGate from './pages/AccountGate.jsx';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
@@ -60,10 +62,11 @@ function PageFallback() {
 
 export default function App() {
   if (apiMode === 'mock') return <Dashboard />;
+  const Gate = cognitoEnabled ? CognitoGate : AccountGate;
   return (
-    <AccountGate>
+    <Gate>
       {(account, logout) => <Dashboard key={account.binding} account={account} logout={logout} />}
-    </AccountGate>
+    </Gate>
   );
 }
 function Dashboard({ account, logout }) {

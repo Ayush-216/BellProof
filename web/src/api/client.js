@@ -1,3 +1,4 @@
+import { cognitoAccessToken, cognitoEnabled } from './cognito.js';
 import axios from 'axios';
 import { validateBoard, validatePreview, validateHistory, isReport } from './contracts.js';
 import { ApiError } from './errors.js';
@@ -14,6 +15,15 @@ const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: 15000,
 });
+
+if (cognitoEnabled) {
+  http.interceptors.request.use(async (request) => {
+    const token = await cognitoAccessToken();
+    if (!token) throw new ApiError(401, 'SESSION_EXPIRED', 'Sign in again.');
+    request.headers.set('Authorization', 'Bearer ' + token);
+    return request;
+  });
+}
 
 function normalize(error) {
   if (error instanceof ApiError) return error;
@@ -55,7 +65,8 @@ async function call(request) {
 }
 
 let binding = '';
-const optionsForSession = () => ({ headers: { 'X-BellProof': '1', 'X-Session': binding } });
+const optionsForSession = () =>
+  cognitoEnabled ? {} : { headers: { 'X-BellProof': '1', 'X-Session': binding } };
 async function remember(request) {
   const user = await call(request);
   binding = user?.binding ?? '';

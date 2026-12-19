@@ -1,3 +1,4 @@
+import { createCognitoIdentity } from './cognito.js';
 import 'dotenv/config';
 import { createIntake } from './ai/intake.js';
 import { createApp } from './app.js';
@@ -12,7 +13,16 @@ const store = openStore(process.env.DATABASE_PATH);
 // Require explicit consent before sending even approved PDF text to a provider.
 const env =
   process.env.ALLOW_EXTERNAL_EXTRACTION === 'true' ? process.env : { AI_MODE: 'reviewed' };
-const app = createApp({ store, ingest: createIntake({ env }) });
+const mode = process.env.AUTH_MODE ?? 'local';
+if (!['local', 'cognito'].includes(mode)) throw new Error('Unsupported AUTH_MODE.');
+const identity =
+  mode === 'cognito'
+    ? createCognitoIdentity({
+        userPoolId: process.env.COGNITO_USER_POOL_ID,
+        clientId: process.env.COGNITO_CLIENT_ID,
+      })
+    : undefined;
+const app = createApp({ store, ingest: createIntake({ env }), identity });
 
 const server = app.listen(port, '127.0.0.1', () => {
   console.log(`BellProof historical board: http://127.0.0.1:${port}/api/board`);
