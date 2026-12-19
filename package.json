@@ -1,0 +1,25 @@
+{
+  "name": "bellproof",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "workspaces": [
+    "api",
+    "engine",
+    "intake",
+    "web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "test": "npm test --workspaces",
+    "build": "npm run build --workspace web",
+    "lint": "npm run lint --workspace web",
+    "ai:benchmark": "npm run ai:benchmark --workspace api --",
+    "evaluate": "npm run evaluate --workspace engine"
+  },
+  "optionalDependencies": {
+    "node-win-x64": "24.24.0"
+  }
+}
