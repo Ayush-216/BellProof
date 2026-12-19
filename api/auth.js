@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { createFamilyRoutes } from './family.js';
 
 const login = z.strictObject({
   username: z
@@ -14,20 +15,6 @@ const signup = login.extend({
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
-});
-const profiles = z.strictObject({
-  version: z.number().int().nonnegative(),
-  children: z
-    .array(
-      z.strictObject({
-        id: z.string().min(1).max(100),
-        name: z.string().trim().min(1).max(24),
-        grade: z.number().int().min(1).max(12),
-      }),
-    )
-    .min(1)
-    .max(4)
-    .refine((rows) => new Set(rows.map((row) => row.id)).size === rows.length),
 });
 const json = express.json({ limit: '8kb' });
 const cookie = 'bellproof_session';
@@ -85,19 +72,15 @@ export function accountRoutes(accounts) {
     accounts.logout(res.locals.token);
     res.clearCookie(cookie, options).json({ ok: true });
   });
-  router.use('/family', (req, res, next) =>
-    res.locals.user.role === 'parent'
-      ? next()
-      : fail(res, 403, 'FORBIDDEN', 'Parent account required.'),
+  router.use(
+    '/family',
+    createFamilyRoutes(
+      {
+        read: accounts.family,
+        write: (owner, input) => (accounts.save(owner, input) ? accounts.family(owner) : null),
+      },
+      (user) => user.username,
+    ),
   );
-  router.get('/family', (req, res) => res.json(accounts.family(res.locals.user.username)));
-  router.put('/family', json, (req, res) => {
-    const data = profiles.safeParse(req.body);
-    if (!data.success)
-      return fail(res, 400, 'INVALID_PROFILE', 'Enter a name and grade for each child.');
-    if (!accounts.save(res.locals.user.username, data.data))
-      return fail(res, 409, 'CONFLICT', 'Another tab saved changes. Reload before editing again.');
-    res.json(accounts.family(res.locals.user.username));
-  });
   return router;
 }

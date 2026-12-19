@@ -3,7 +3,7 @@ import express from 'express'
 import { z } from 'zod'
 import { directiveIds } from './ai/directives.js'
 import { createPreview } from './preview.js'
-import { StoreError } from './database/store.js'
+import { StoreError } from './database/replay.js'
 
 const sample = z.strictObject({ sampleId: z.enum(directiveIds) })
 const publication = z.strictObject({ draftId: z.uuid(), baseRevision: z.int().positive() })
@@ -36,29 +36,31 @@ async function upload(req) {
   }
 }
 
+const principal = res => res.locals.user.subject ?? res.locals.user.username
+
 export function createAdminRoutes({ store, ingest }) {
   const preview = createPreview({ store, ingest })
   return {
-    history: (_req, res) => res.json(store.history()),
+    history: async (_req, res) => res.json(await store.history()),
     preview: [json, multipart, async (req, res) => {
       if (req.is('multipart/form-data')) {
         const file = await upload(req)
         if (!file) return badRequest(res, 'Upload exactly one nonempty file in the file field.')
         if (file.size > maxPdfBytes) return tooLarge(res)
-        return res.json(await preview({ bytes: Buffer.from(await file.arrayBuffer()) }))
+        return res.json(await preview({ bytes: Buffer.from(await file.arrayBuffer()), actor: principal(res) }))
       }
       const input = sample.safeParse(req.body)
       if (!input.success) return badRequest(res, 'Choose one approved sample ID.', 'INVALID_SAMPLE')
-      res.json(await preview(input.data))
+      res.json(await preview({ ...input.data, actor: principal(res) }))
     }],
-    publish: [json, (req, res) => {
+    publish: [json, async (req, res) => {
       const input = publication.safeParse(req.body)
       if (!input.success) return badRequest(res, 'Send only the draft ID and its base revision.')
-      res.json(store.publish({ ...input.data, actor: res.locals.user.username }))
+      res.json(await store.publish({ ...input.data, actor: principal(res) }))
     }],
-    reset: [json, (req, res) => {
+    reset: [json, async (req, res) => {
       if (!resetBody.safeParse(req.body).success) return badRequest(res, 'Send an empty JSON object to reset.')
-      res.json(store.reset(res.locals.user.username))
+      res.json(await store.reset(principal(res)))
     }]
   }
 }

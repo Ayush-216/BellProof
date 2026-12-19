@@ -5,10 +5,10 @@ import { reviewError } from './ai/validation.js'
 // Create once per server. Only the intake adapter can supply a document.
 // Revision, historical documents and proposed decisions are server-owned.
 export function createPreview({ store, ingest = createIntake() }) {
-  return async function preview({ sampleId, bytes } = {}) {
-    const current = store.readBoard()
+  return async function preview({ sampleId, bytes, actor } = {}) {
+    const current = await store.readBoard()
     const baseRevision = current.revision
-    const history = store.documentsAt(baseRevision)
+    const history = await store.documentsAt(baseRevision)
     const { document, issues, report, failure } = await ingest({ sampleId, bytes })
 
     if (!document || issues.length || (report && report.status !== 'VERIFIED_FOR_REVIEW')) {
@@ -23,7 +23,7 @@ export function createPreview({ store, ingest = createIntake() }) {
     const diff = diffBoards(current, board)
     // No SQLite write lock is held during inference. saveDraft rechecks the
     // captured revision in its transaction, including after a concurrent reset.
-    const draft = store.saveDraft({ baseRevision, document, board, diff, issues })
+    const draft = await store.saveDraft({ baseRevision, document, board, diff, issues, actor })
     return report ? { ...draft, report } : draft
   }
 }

@@ -1,5 +1,6 @@
 import {accounts} from './accounts.js'
-import { resolveBoard } from '../../engine/index.js'
+import { loadBaseline, checkRevision, checkCandidate, StoreError } from './replay.js'
+export { StoreError } from './replay.js'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -8,19 +9,6 @@ import { fileURLToPath } from 'node:url'
 
 const apiRoot = fileURLToPath(new URL('../', import.meta.url))
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
-
-function loadBaseline() {
-  const file = new URL('../../data/fixtures/documents.json', import.meta.url)
-  const document = JSON.parse(readFileSync(file, 'utf8')).find(doc => doc.id === '1054')
-  return { document, board: resolveBoard([document], document.date) }
-}
-
-export class StoreError extends Error {
-  constructor(code, message) {
-    super(message)
-    this.code = code
-  }
-}
 
 export function openStore(path = './database/bellproof.sqlite') {
   if (!path.trim()) throw new Error('DATABASE_PATH cannot be empty')
@@ -82,22 +70,11 @@ export function openStore(path = './database/bellproof.sqlite') {
     `).all(revision, revision).map(row => JSON.parse(row.document))
   }
 
-  function checkRevision(baseRevision, current) {
-    if (current.revision !== baseRevision) {
-      throw new StoreError('STALE_DRAFT', 'A newer advisory was published. Refresh and review again.')
-    }
-  }
-
   function saveDraft({ baseRevision, document, board, diff, issues = [] }) {
     return write(() => {
       const current = readBoard()
       checkRevision(baseRevision, current)
-      if (issues.length || !document || !board || board.asOf !== document.date) {
-        throw new StoreError('REVIEW_REQUIRED', 'Review the document and board before saving.')
-      }
-      if (document.date <= current.asOf || documentsAt(baseRevision).some(d => d.id === document.id)) {
-        throw new StoreError('OUT_OF_ORDER', 'Choose a new circular dated after the current advisory.')
-      }
+      checkCandidate({ document, board, issues }, current, documentsAt(baseRevision))
       const draftId = randomUUID()
       const candidate = { document, board, diff, issues }
       db.prepare('INSERT INTO drafts (draft_id, base_revision, candidate) VALUES (?, ?, ?)')

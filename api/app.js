@@ -1,5 +1,6 @@
 import { createIntake } from './ai/intake.js';
 import { accountRoutes } from './auth.js';
+import { createFamilyRoutes } from './family.js';
 import express from 'express';
 import { createAdminRoutes, apiError } from './admin.js';
 import helmet from 'helmet';
@@ -15,6 +16,7 @@ export function createApp({
   identity,
   readBoard = store?.readBoard,
   source = 'sqlite',
+  profiles = store?.profiles,
   adminRoutes = store ? createAdminRoutes({ store, ingest }) : {},
 }) {
   const app = express();
@@ -23,6 +25,11 @@ export function createApp({
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api', identity ?? accountRoutes(store.accounts));
+  if (identity && profiles)
+    app.use(
+      '/api/family',
+      createFamilyRoutes(profiles, (user) => user.subject),
+    );
   app.get('/api/history', authorize('history'), adminRoutes.history ?? unavailable);
 
   app.get('/api/board', authorize('read'), async (req, res) => {
