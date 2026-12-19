@@ -1,27 +1,25 @@
 import express from 'express'
 import helmet from 'helmet'
+import { authorize } from './middleware/authorize.js'
 
-export function createApp({ readBoard, source }) {
+function unavailable(req, res) {
+  res.status(501).json({ code: 'NOT_IMPLEMENTED', message: 'This operation is not enabled yet.' })
+}
+
+export function createApp({ readBoard, source, adminRoutes = {} }) {
   const app = express()
   app.use(helmet())
   app.disable('etag')
 
-  app.get('/api/board', async (req, res) => {
-    res.set('Cache-Control', 'no-store')
-
-    // Local demo roles only. Cedar policies follow in step 3.
-    const role = req.get('X-Demo-Role')
-    if (role !== 'admin' && role !== 'parent') {
-      return res.status(403).json({
-        code: 'FORBIDDEN',
-        message: 'Choose a parent or admin demo role.'
-      })
-    }
-
+  app.get('/api/board', authorize('read'), async (req, res) => {
     const board = await readBoard()
     res.set('X-Board-Source', source)
     res.json(board)
   })
+
+  for (const action of ['preview', 'publish', 'reset']) {
+    app.post(`/api/${action}`, authorize(action), adminRoutes[action] ?? unavailable)
+  }
 
   app.use((req, res) => {
     res.status(404).json({ code: 'NOT_FOUND', message: 'Unknown API route.' })
@@ -32,7 +30,7 @@ export function createApp({ readBoard, source }) {
     console.error('Request failed:', error.message)
     res.status(500).json({
       code: 'INTERNAL_ERROR',
-      message: 'Could not load the advisory.'
+      message: 'Could not process the request.'
     })
   })
 
