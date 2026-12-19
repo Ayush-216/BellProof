@@ -1,3 +1,4 @@
+import { resolveBoard } from '../../engine/index.js'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -8,11 +9,9 @@ const apiRoot = fileURLToPath(new URL('../', import.meta.url))
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
 
 function loadBaseline() {
-  const examples = new URL('../../data/fixtures/', import.meta.url)
-  const read = name => JSON.parse(readFileSync(new URL(name, examples), 'utf8'))
-  const document = read('documents.json').find(doc => doc.id === '1054')
-  const { asOf, decisions } = read('board-1054.json')
-  return { document, board: { asOf, decisions } }
+  const file = new URL('../../data/fixtures/documents.json', import.meta.url)
+  const document = JSON.parse(readFileSync(file, 'utf8')).find(doc => doc.id === '1054')
+  return { document, board: resolveBoard([document], document.date) }
 }
 
 export class StoreError extends Error {
