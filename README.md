@@ -9,7 +9,24 @@ npm run dev
 
 Open http://127.0.0.1:5173 and press Ctrl+C in the terminal to stop both processes. The Express server listens on 127.0.0.1:4188. Keep this port aligned with web/vite.config.js. The launcher runs each service from its own directory. Vite reloads frontend changes. Restart the launcher after backend or environment changes.
 
-This is a local historical replay. X-Demo-Role is a demo selector. Keep the services on loopback. The UI defaults to mock data until the admin endpoints are connected. The Vite proxy already exposes GET /api/board with a parent or admin role. Preview, publish and reset still return 501 for authorized requests.
+This is a local historical replay. X-Demo-Role is a demo selector. Keep the services on loopback. The UI still defaults to mock data. The Express routes below are available through the Vite proxy in HTTP mode.
+
+## Local HTTP contract
+
+Send X-Demo-Role with parent or admin. Cedar checks the role before parsing uploads. This header is user-controlled and provides no authentication. Do not expose this demonstration publicly without replacing it with verified identity.
+
+| Method and path | Role | Input and successful result |
+| --- | --- | --- |
+| GET /api/health | Public | Process liveness only |
+| GET /api/board | Parent or admin | Latest published board, including revision and 12 decisions |
+| POST /api/preview | Admin | JSON with a string sampleId or multipart with one file field named file. Returns a private draft with diff and an optional verification report |
+| POST /api/publish | Admin | JSON with only draftId and baseRevision. Returns the board stored by the server with its new revision |
+| POST /api/reset | Admin | Empty JSON object. Starts a new replay at 1054 and invalidates old drafts |
+| GET /api/history | Admin | Ordered array of seed, publication and reset events, including previous replay runs |
+
+Start with sample 1056 on the seeded board and follow with 1071. Uploads must match original team-kit bytes. The file limit is 15 MiB with a separate 64 KiB allowance for form framing. JSON requests are limited to 8 KiB. Preview does not change the published board.
+
+Errors contain code and message. Invalid input returns 400, forbidden actions 403, unknown drafts 404, stale revisions and out-of-order circulars 409, excessive bodies 413, review failures 422, unavailable extraction 503 and extraction timeouts 504. A rejected preview can include an admin-only report. Never auto-publish a stale draft. Refresh and preview again.
 
 ## Local configuration
 
