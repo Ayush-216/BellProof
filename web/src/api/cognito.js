@@ -70,6 +70,26 @@ export async function signInWithPassword(email, password) {
   }
 }
 
+export function registerParent(email, password) {
+  const username = email.trim().toLowerCase();
+  return passwordClient().signUp({
+    username,
+    password,
+    options: { userAttributes: { email: username } },
+  });
+}
+
+export function confirmParentRegistration(email, code) {
+  return passwordClient().confirmSignUp({
+    username: email.trim().toLowerCase(),
+    confirmationCode: code.trim(),
+  });
+}
+
+export function resendRegistrationCode(email) {
+  return passwordClient().resendSignUpCode({ username: email.trim().toLowerCase() });
+}
+
 export async function readCognitoUser() {
   if (window.location.pathname === '/auth/callback') {
     callback ??= client()

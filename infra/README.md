@@ -40,7 +40,7 @@ VITE_COGNITO_DOMAIN=<HostedDomainUrl>
 VITE_COGNITO_CLIENT_ID=<ClientId>
 ```
 
-Start with `npm run dev` from the root and visit `http://localhost:5173/`. The default Cognito callback and logout URLs use localhost exactly. Use a separate browser profile for each account. BellProof renders the password form and uses Cognito SRP through the AWS browser SDK. The AWS-hosted alternative, registration, and recovery use the authorization-code flow with PKCE.
+Start with `npm run dev` from the root and visit `http://localhost:5173/`. The default Cognito callback and logout URLs use localhost exactly. Use a separate browser profile for each account. BellProof renders the password form and uses Cognito SRP through the AWS browser SDK. Parent registration and email confirmation use the same Cognito browser SDK. The AWS-hosted alternatives and password recovery use the authorization-code flow with PKCE.
 
 The API requires a Cognito access token for the configured pool and client. `GET /api/session` returns the verified account and role. Cedar checks the server's role for board, preview, publish, reset and history. The browser cannot grant roles. The authenticated subject is in `res.locals.user.subject` for the DynamoDB family adapter in Step 6.3. To enable the DynamoDB family adapter, follow the data store setup below. Local profile storage still uses its existing account path.
 
