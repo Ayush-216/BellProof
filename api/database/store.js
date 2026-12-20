@@ -1,4 +1,7 @@
 import {accounts} from './accounts.js'
+import { StoreError } from '../errors.js'
+
+export { StoreError }
 import { resolveBoard } from '../../engine/index.js'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -13,13 +16,6 @@ function loadBaseline() {
   const file = new URL('../../data/fixtures/documents.json', import.meta.url)
   const document = JSON.parse(readFileSync(file, 'utf8')).find(doc => doc.id === '1054')
   return { document, board: resolveBoard([document], document.date) }
-}
-
-export class StoreError extends Error {
-  constructor(code, message) {
-    super(message)
-    this.code = code
-  }
 }
 
 export function openStore(path = './database/bellproof.sqlite') {

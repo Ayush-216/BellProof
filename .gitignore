@@ -10,3 +10,6 @@ dist/
 *.zip
 /data/*.pdf
 BellProof-Ayush-Progress.md
+.build/
+.bellproof-cloud.json
+.aws-sam/

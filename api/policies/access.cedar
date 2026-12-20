@@ -7,7 +7,19 @@ permit (
 };
 
 permit (
+    principal == Role::"parent",
+    action == Action::"family",
+    resource == Board::"delhi"
+);
+
+permit (
     principal == Role::"admin",
-    action in [Action::"preview", Action::"publish", Action::"reset", Action::"history"],
+    action in [
+        Action::"preview",
+        Action::"publish",
+        Action::"reset",
+        Action::"history",
+        Action::"upload"
+    ],
     resource == Board::"delhi"
 );

@@ -1,10 +1,26 @@
 import { useState, useEffect } from 'react';
-import { api } from '../api/client.js';
+import { api, authMode } from '../api/client.js';
 
-export default function AccountGate({ children }) {
+function GateShell({ title, description, children, footer }) {
+  return (
+    <main className="mx-auto max-w-lg px-5 py-12">
+      <div className="hero-panel">
+        <div className="hero-content px-7 py-8">
+          <p className="text-xs font-extrabold tracking-widest text-[#ffe1a8]">
+            BELLPROOF &middot; DELHI
+          </p>
+          <h1 className="mt-3 font-display text-4xl font-bold">{title}</h1>
+          <p className="mt-3 text-sm">{description}</p>
+        </div>
+      </div>
+      {children}
+      <p className="mt-5 text-center text-sm text-muted">{footer}</p>
+    </main>
+  );
+}
+
+function useAccount() {
   const [account, setAccount] = useState(undefined);
-  const [register, setRegister] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
@@ -14,14 +30,17 @@ export default function AccountGate({ children }) {
       },
       () => {
         if (active) {
-          setError('Cannot reach the local server. Check that it is running.');
+          setError(
+            authMode === 'cognito'
+              ? 'Cannot reach BellProof. Check your connection and try again.'
+              : 'Cannot reach the local server. Check that it is running.',
+          );
           setAccount(null);
         }
       },
     );
     const expire = () => {
       setAccount(null);
-      setRegister(false);
       setError('Session ended. Please sign in again.');
     };
     window.addEventListener('bellproof:expired', expire);
@@ -30,6 +49,203 @@ export default function AccountGate({ children }) {
       window.removeEventListener('bellproof:expired', expire);
     };
   }, []);
+  return { account, setAccount, error, setError };
+}
+
+function CloudAccountGate({ children }) {
+  const { account, setAccount, error, setError } = useAccount();
+  const [mode, setMode] = useState('signin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  async function logout() {
+    try {
+      await api.logout();
+    } catch {
+      // Local Cognito sign-out still happens in the API adapter.
+    }
+    setAccount(null);
+    setMode('signin');
+    setPassword('');
+    setCode('');
+    setError('');
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      if (mode === 'signin') {
+        setAccount(await api.cloud.signIn(email, password));
+      } else if (mode === 'register') {
+        await api.cloud.signUp(email, password);
+        setMode('confirm');
+        setNotice('Enter the confirmation code sent to your email.');
+      } else if (mode === 'confirm') {
+        setAccount(await api.cloud.confirm(email, code, password));
+      } else if (mode === 'forgot') {
+        await api.cloud.forgotPassword(email);
+        setMode('reset');
+        setNotice('Enter the reset code sent to your email and choose a new password.');
+      } else if (mode === 'reset') {
+        await api.cloud.confirmForgotPassword(email, code, password);
+        setMode('signin');
+        setPassword('');
+        setCode('');
+        setNotice('Password updated. Sign in with the new password.');
+      }
+    } catch (err) {
+      if (err?.code === 'UserNotConfirmedException') {
+        setMode('confirm');
+        setNotice('Confirm your email before signing in.');
+      } else {
+        setError(
+          mode === 'signin'
+            ? 'Incorrect email or password, or the account is not confirmed.'
+            : err.message,
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (account === undefined) return <p className="p-8">Restoring session...</p>;
+  if (account) return children(account, logout);
+
+  const titles = {
+    signin: ['Welcome back', 'Sign in to view family advisories or review school circulars.'],
+    register: [
+      'Create a parent account',
+      'Register as a parent. Administrator accounts are provisioned separately.',
+    ],
+    confirm: ['Confirm your email', 'Enter the code Cognito sent to your email address.'],
+    forgot: ['Reset your password', 'We will email a reset code if the account exists.'],
+    reset: ['Choose a new password', 'Enter the reset code and a password of at least 12 characters.'],
+  };
+  const [title, description] = titles[mode];
+
+  return (
+    <GateShell
+      title={title}
+      description={description}
+      footer="Cloud demo · Historical replay, December 2025"
+    >
+      <form className="panel mt-5 space-y-5 p-7" onSubmit={submit}>
+        <label className="block font-bold">
+          Email
+          <input
+            required
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            className="mt-2 block w-full rounded-xl border border-line bg-surface-2 p-3"
+          />
+        </label>
+        {mode !== 'forgot' && (
+          <label className="block font-bold">
+            {mode === 'reset' ? 'New password' : 'Password'}
+            <input
+              type="password"
+              required={mode !== 'confirm'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              minLength={12}
+              maxLength={128}
+              className="mt-2 block w-full rounded-xl border border-line bg-surface-2 p-3"
+            />
+          </label>
+        )}
+        {(mode === 'confirm' || mode === 'reset') && (
+          <label className="block font-bold">
+            Confirmation code
+            <input
+              required
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              className="mt-2 block w-full rounded-xl border border-line bg-surface-2 p-3"
+            />
+          </label>
+        )}
+        {mode === 'register' && (
+          <p className="text-sm text-muted">
+            Use at least 12 characters. Parent registration cannot create an administrator.
+          </p>
+        )}
+        {notice && <p className="text-sm font-bold text-primary-text">{notice}</p>}
+        {error && (
+          <p role="alert" className="text-rust">
+            {error}
+          </p>
+        )}
+        <button disabled={busy} className="w-full rounded-xl bg-primary p-3 font-bold text-white">
+          {busy
+            ? 'Please wait...'
+            : {
+                signin: 'Sign in',
+                register: 'Create parent account',
+                confirm: 'Confirm and sign in',
+                forgot: 'Email reset code',
+                reset: 'Update password',
+              }[mode]}
+        </button>
+        {mode === 'confirm' && (
+          <button
+            type="button"
+            disabled={busy || !email}
+            className="w-full text-sm font-bold text-primary-text"
+            onClick={async () => {
+              setBusy(true);
+              setError('');
+              try {
+                await api.cloud.resendCode(email);
+                setNotice('A new confirmation code was sent.');
+              } catch (err) {
+                setError(err.message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Resend confirmation code
+          </button>
+        )}
+        <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-bold text-primary-text">
+          {mode !== 'signin' && (
+            <button type="button" disabled={busy} onClick={() => setMode('signin')}>
+              Back to sign in
+            </button>
+          )}
+          {mode === 'signin' && (
+            <>
+              <button type="button" disabled={busy} onClick={() => setMode('register')}>
+                Create a parent account
+              </button>
+              <button type="button" disabled={busy} onClick={() => setMode('forgot')}>
+                Forgot password?
+              </button>
+            </>
+          )}
+        </div>
+      </form>
+    </GateShell>
+  );
+}
+
+function LocalAccountGate({ children }) {
+  const { account, setAccount, error, setError } = useAccount();
+  const [register, setRegister] = useState(false);
+  const [busy, setBusy] = useState(false);
+
   async function submit(event) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
@@ -58,22 +274,15 @@ export default function AccountGate({ children }) {
   if (account === undefined) return <p className="p-8">Restoring session...</p>;
   if (account) return children(account, logout);
   return (
-    <main className="mx-auto max-w-lg px-5 py-12">
-      <div className="hero-panel">
-        <div className="hero-content px-7 py-8">
-          <p className="text-xs font-extrabold tracking-widest text-[#ffe1a8]">
-            BELLPROOF &middot; DELHI
-          </p>
-          <h1 className="mt-3 font-display text-4xl font-bold">
-            {register ? 'Create an account' : 'Welcome back'}
-          </h1>
-          <p className="mt-3 text-sm">
-            {register
-              ? 'Register as a parent. School administrators need an invitation.'
-              : 'Sign in to view family advisories or review school circulars.'}
-          </p>
-        </div>
-      </div>
+    <GateShell
+      title={register ? 'Create an account' : 'Welcome back'}
+      description={
+        register
+          ? 'Register as a parent. School administrators need an invitation.'
+          : 'Sign in to view family advisories or review school circulars.'
+      }
+      footer="Local server · Historical replay, December 2025"
+    >
       <form key={String(register)} className="panel mt-5 space-y-5 p-7" onSubmit={submit}>
         <label className="block font-bold">
           Username
@@ -140,9 +349,14 @@ export default function AccountGate({ children }) {
           {register ? 'Back to sign in' : 'Create an account'}
         </button>
       </form>
-      <p className="mt-5 text-center text-sm text-muted">
-        Local server &middot; Historical replay, December 2025
-      </p>
-    </main>
+    </GateShell>
+  );
+}
+
+export default function AccountGate({ children }) {
+  return authMode === 'cognito' ? (
+    <CloudAccountGate>{children}</CloudAccountGate>
+  ) : (
+    <LocalAccountGate>{children}</LocalAccountGate>
   );
 }

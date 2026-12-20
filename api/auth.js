@@ -15,7 +15,7 @@ const signup = login.extend({
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
 });
-const profiles = z.strictObject({
+export const profiles = z.strictObject({
   version: z.number().int().nonnegative(),
   children: z
     .array(
@@ -90,14 +90,14 @@ export function accountRoutes(accounts) {
       ? next()
       : fail(res, 403, 'FORBIDDEN', 'Parent account required.'),
   );
-  router.get('/family', (req, res) => res.json(accounts.family(res.locals.user.username)));
-  router.put('/family', json, (req, res) => {
+  router.get('/family', async (req, res) => res.json(await accounts.family(res.locals.user.username)));
+  router.put('/family', json, async (req, res) => {
     const data = profiles.safeParse(req.body);
     if (!data.success)
       return fail(res, 400, 'INVALID_PROFILE', 'Enter a name and grade for each child.');
-    if (!accounts.save(res.locals.user.username, data.data))
+    if (!(await accounts.save(res.locals.user.username, data.data)))
       return fail(res, 409, 'CONFLICT', 'Another tab saved changes. Reload before editing again.');
-    res.json(accounts.family(res.locals.user.username));
+    res.json(await accounts.family(res.locals.user.username));
   });
   return router;
 }

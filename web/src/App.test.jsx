@@ -8,6 +8,7 @@ import App from './App.jsx';
 
 vi.mock('./api/client.js', () => ({
   apiMode: 'mock',
+  authMode: 'local',
   api: {
     getBoard: vi.fn(),
     preview: vi.fn(),

@@ -1,0 +1,469 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: BellProof Step 6 candidate - Amplify, Cognito, API Gateway, Lambda, DynamoDB and private S3
+
+Parameters:
+  CandidateName:
+    Type: String
+    Default: sourabh
+    AllowedPattern: '^[a-z][a-z0-9-]{1,30}$'
+    Description: Distinct candidate name used in resource names and tags.
+  AllowedOrigin:
+    Type: String
+    Default: https://placeholder.invalid
+    Description: Exact Amplify origin allowed by CORS. Deploy script updates this after Amplify creation.
+  EnableExternalExtraction:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Reviewed mode is the default. Enable only after approving external extraction.
+  BedrockModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+  BudgetAlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional email for a candidate monthly budget alert.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 20
+    MinValue: 1
+
+Conditions:
+  HasBudgetAlertEmail: !Not [!Equals [!Ref BudgetAlertEmail, '']]
+  ExternalExtractionEnabled: !Equals [!Ref EnableExternalExtraction, 'true']
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Architectures: [arm64]
+    Tracing: PassThrough
+    Tags:
+      Project: BellProof
+      Step: '6'
+      Candidate: !Ref CandidateName
+
+Resources:
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub bellproof-${CandidateName}
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      MfaConfiguration: 'OFF'
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      EmailConfiguration:
+        EmailSendingAccount: COGNITO_DEFAULT
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: false
+          TemporaryPasswordValidityDays: 1
+      LambdaConfig:
+        PostConfirmation: !GetAtt PostConfirmationFunction.Arn
+      UserPoolTags:
+        Project: BellProof
+        Step: '6'
+        Candidate: !Ref CandidateName
+
+  ParentGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: parent
+      Description: BellProof parents. Self-registration can only join this group.
+      Precedence: 20
+
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: admin
+      Description: BellProof administrators, provisioned only with AWS credentials.
+      Precedence: 10
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: !Sub bellproof-${CandidateName}-web
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      PreventUserExistenceErrors: ENABLED
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+      ReadAttributes: [email, email_verified]
+      WriteAttributes: [email]
+
+  PostConfirmationLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/bellproof-${CandidateName}-post-confirmation
+      RetentionInDays: 14
+      Tags:
+        - Key: Project
+          Value: BellProof
+        - Key: Candidate
+          Value: !Ref CandidateName
+
+  PostConfirmationFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: PostConfirmationLogGroup
+    Properties:
+      FunctionName: !Sub bellproof-${CandidateName}-post-confirmation
+      CodeUri: ../.build/lambda
+      Handler: api/postConfirmation.handler
+      MemorySize: 256
+      Timeout: 10
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: cognito-idp:AdminAddUserToGroup
+              Resource: !Sub arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*
+
+  PostConfirmationPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref PostConfirmationFunction
+      Action: lambda:InvokeFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt UserPool.Arn
+
+  AuthorizerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/bellproof-${CandidateName}-authorizer
+      RetentionInDays: 14
+      Tags:
+        - Key: Project
+          Value: BellProof
+        - Key: Candidate
+          Value: !Ref CandidateName
+
+  AuthorizerFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: AuthorizerLogGroup
+    Properties:
+      FunctionName: !Sub bellproof-${CandidateName}-authorizer
+      CodeUri: ../.build/lambda
+      Handler: api/authorizer.handler
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables:
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
+
+  Table:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      TableName: !Sub bellproof-${CandidateName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: Project
+          Value: BellProof
+        - Key: Step
+          Value: '6'
+        - Key: Candidate
+          Value: !Ref CandidateName
+
+  PdfBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BucketName: !Sub bellproof-${CandidateName}-${AWS::AccountId}-${AWS::Region}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+            BucketKeyEnabled: false
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Ref AllowedOrigin]
+            AllowedMethods: [PUT]
+            AllowedHeaders: [Content-Type]
+            ExposedHeaders: [ETag]
+            MaxAge: 600
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireAdminUploads
+            Status: Enabled
+            Prefix: uploads/
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      Tags:
+        - Key: Project
+          Value: BellProof
+        - Key: Step
+          Value: '6'
+        - Key: Candidate
+          Value: !Ref CandidateName
+
+  PdfBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PdfBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt PdfBucket.Arn
+              - !Sub ${PdfBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  ApiAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/apigateway/bellproof-${CandidateName}
+      RetentionInDays: 14
+      Tags:
+        - Key: Project
+          Value: BellProof
+        - Key: Candidate
+          Value: !Ref CandidateName
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: !Sub bellproof-${CandidateName}
+      Description: BellProof Step 6 candidate API
+      StageName: $default
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","responseLength":"$context.responseLength","integrationLatency":"$context.integrationLatency","authorizerError":"$context.authorizer.error"}'
+      Auth:
+        DefaultAuthorizer: CognitoAccessToken
+        Authorizers:
+          CognitoAccessToken:
+            FunctionArn: !GetAtt AuthorizerFunction.Arn
+            FunctionPayloadType: REQUEST
+            EnableSimpleResponses: true
+            EnableFunctionDefaultPermissions: true
+            Identity:
+              Headers: [Authorization]
+            AuthorizerResultTtlInSeconds: 0
+      Tags:
+        Project: BellProof
+        Step: '6'
+        Candidate: !Ref CandidateName
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/bellproof-${CandidateName}-api
+      RetentionInDays: 14
+      Tags:
+        - Key: Project
+          Value: BellProof
+        - Key: Candidate
+          Value: !Ref CandidateName
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ApiLogGroup
+    Properties:
+      FunctionName: !Sub bellproof-${CandidateName}-api
+      CodeUri: ../.build/lambda
+      Handler: api/lambda.handler
+      MemorySize: 1024
+      Timeout: 60
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Table
+          PDF_BUCKET: !Ref PdfBucket
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
+          ALLOW_EXTERNAL_EXTRACTION: !Ref EnableExternalExtraction
+          AI_MODE: !If [ExternalExtractionEnabled, bedrock, reviewed]
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:TransactWriteItems
+                - dynamodb:TransactGetItems
+              Resource: !GetAtt Table.Arn
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+              Resource:
+                - !Sub ${PdfBucket.Arn}/circulars/*
+                - !Sub ${PdfBucket.Arn}/uploads/*
+            - Effect: Allow
+              Action: cognito-idp:GlobalSignOut
+              Resource: '*'
+            - !If
+              - ExternalExtractionEnabled
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}
+              - !Ref AWS::NoValue
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        Preflight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/{proxy+}
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/{proxy+}
+            Method: ANY
+
+  AmplifyApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub bellproof-${CandidateName}
+      Description: BellProof Step 6 candidate frontend
+      Platform: WEB
+      EnvironmentVariables:
+        - Name: VITE_API_BASE_URL
+          Value: !Sub ${HttpApi.ApiEndpoint}/api
+        - Name: VITE_API_MODE
+          Value: http
+        - Name: VITE_COGNITO_USER_POOL_ID
+          Value: !Ref UserPool
+        - Name: VITE_COGNITO_CLIENT_ID
+          Value: !Ref UserPoolClient
+      CustomRules:
+        - Source: /<*>
+          Target: /index.html
+          Status: '404-200'
+      Tags:
+        - Key: Project
+          Value: BellProof
+        - Key: Step
+          Value: '6'
+        - Key: Candidate
+          Value: !Ref CandidateName
+
+  AmplifyBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt AmplifyApp.AppId
+      BranchName: main
+      Stage: PRODUCTION
+      Framework: React
+      EnableAutoBuild: false
+      Tags:
+        - Key: Project
+          Value: BellProof
+        - Key: Step
+          Value: '6'
+        - Key: Candidate
+          Value: !Ref CandidateName
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudgetAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub bellproof-${CandidateName}-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+
+Outputs:
+  ApiEndpoint:
+    Description: API Gateway endpoint including /api
+    Value: !Sub ${HttpApi.ApiEndpoint}/api
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  TableName:
+    Value: !Ref Table
+  PdfBucketName:
+    Value: !Ref PdfBucket
+  AmplifyAppId:
+    Value: !GetAtt AmplifyApp.AppId
+  AmplifyUrl:
+    Value: !Sub https://main.${AmplifyApp.DefaultDomain}
+  ApiFunctionName:
+    Value: !Ref ApiFunction
+  ApiLogGroupName:
+    Value: !Ref ApiLogGroup
+  ApiAccessLogGroupName:
+    Value: !Ref ApiAccessLogGroup

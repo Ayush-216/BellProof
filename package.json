@@ -18,9 +18,20 @@
     "build": "npm run build --workspace web",
     "lint": "npm run lint --workspace web",
     "ai:benchmark": "npm run ai:benchmark --workspace api --",
-    "evaluate": "npm run evaluate --workspace engine"
+    "evaluate": "npm run evaluate --workspace engine",
+    "cloud:package": "node scripts/package-lambda.mjs",
+    "cloud:deploy": "node scripts/deploy-cloud.mjs",
+    "cloud:seed": "node scripts/seed-cloud.mjs",
+    "cloud:admin": "node scripts/provision-admin.mjs",
+    "cloud:verify": "node scripts/verify-cloud.mjs",
+    "cloud:cleanup": "node scripts/cleanup-cloud.mjs"
   },
   "optionalDependencies": {
     "node-win-x64": "24.24.0"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-cloudwatch-logs": "^3.1194.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.1194.0",
+    "@aws-sdk/client-s3": "^3.1194.0"
   }
 }

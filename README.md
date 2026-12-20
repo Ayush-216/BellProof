@@ -9,6 +9,10 @@ npm run dev
 
 Open http://127.0.0.1:5173 and press Ctrl+C in the terminal to stop both processes. The Express server listens on 127.0.0.1:4188. Keep this port aligned with web/vite.config.js. The launcher runs each service from its own directory. Vite reloads frontend changes. Restart the launcher after backend or environment changes.
 
+## Step 6 cloud candidate
+
+The cloud candidate uses Amplify Hosting, Cognito, API Gateway, Lambda, DynamoDB, private S3 and CloudWatch while keeping the local SQLite startup path above. See [docs/cloud-step6.md](docs/cloud-step6.md) for AWS readiness, deployment, admin provisioning, acceptance verification and cleanup. Do not deploy into a shared account without coordinating the candidate stack name and budget first.
+
 ## Local accounts
 
 Keep both servers on loopback. Restart both after upgrading. The default HTTP app requires sign-in. In the registration form choose a username (3-40 letters, digits, dots, underscores or hyphens) and a password of 12-128 characters.

@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { Bell, Moon, Repeat2, ShieldCheck, Sun, TriangleAlert, Users } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
-import { api, apiMode } from './api/client.js';
+import { api, apiMode, authMode } from './api/client.js';
 import {
   canAccessRoute,
   clearDemoRole,
@@ -388,7 +388,7 @@ function Dashboard({ account, logout }) {
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6 lg:px-8">
           <p>Historical replay of Delhi Directorate of Education circulars, December 2025.</p>
-          <p>Local workspace. No messages are sent.</p>
+          <p>{authMode === 'cognito' ? 'Cloud workspace. No messages are sent.' : 'Local workspace. No messages are sent.'}</p>
         </div>
       </footer>
     </div>
