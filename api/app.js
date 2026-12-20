@@ -13,7 +13,7 @@ function unavailable(req, res) {
 export function createApp({
   store,
   documents,
-  ingest = createIntake({ env: {}, readSample: documents?.readSample }),
+  ingest = createIntake({ env: {}, documents }),
   identity,
   readBoard = store?.readBoard,
   source = 'sqlite',

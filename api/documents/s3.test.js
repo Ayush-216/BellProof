@@ -1,13 +1,12 @@
 import { S3Client } from '@aws-sdk/client-s3';
 import assert from 'node:assert/strict';
-import { Readable } from 'node:stream';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import request from 'supertest';
 import { createApp } from '../app.js';
 import { createCognitoIdentity } from '../cognito.js';
 import { openStore } from '../database/store.js';
 import { sampleBytes } from '../ai/directives.js';
-import { approvedDigest } from '../../intake/reviewed.js';
 import { maxPdfBytes } from '../../intake/index.js';
 import { createS3Documents } from './s3.js';
 
@@ -20,14 +19,7 @@ const verify = async (token) => {
   throw new Error('Invalid token.');
 };
 
-function response(bytes, metadata) {
-  return {
-    Body: Readable.from([bytes]),
-    ContentType: 'application/pdf',
-    ContentLength: bytes.length,
-    Metadata: metadata,
-  };
-}
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('base64');
 
 function setup(t) {
   let now = Date.now();
@@ -40,21 +32,24 @@ function setup(t) {
     now: () => now,
     client: {
       async send(command) {
+        assert.equal(
+          command.constructor.name,
+          'HeadObjectCommand',
+          'Reviewed preview should not download the PDF',
+        );
+        assert.equal(command.input.ChecksumMode, 'ENABLED');
         const { Key } = command.input;
-        if (command.constructor.name === 'HeadObjectCommand') {
-          assert.equal(Key, 'official/1056.pdf');
-          assert.equal(command.input.ChecksumMode, 'ENABLED');
-          return {
-            ContentType: 'application/pdf',
-            ChecksumSHA256: Buffer.from(approvedDigest('1056'), 'hex').toString('base64'),
-          };
-        }
-        if (Key.startsWith('official/'))
-          return response(await sampleBytes(Key.split('/').at(-1).split('.')[0]));
-        if (!uploads.has(Key))
-          throw Object.assign(new Error('missing object'), { name: 'NoSuchKey' });
-        const item = uploads.get(Key);
-        return response(item.bytes, item.metadata);
+        const item = Key.startsWith('official/')
+          ? { bytes: await sampleBytes(Key.split('/').at(-1).split('.')[0]) }
+          : uploads.get(Key);
+        if (!item) throw Object.assign(new Error('missing object'), { name: 'NoSuchKey' });
+        return {
+          ContentType: 'application/pdf',
+          ContentLength: item.bytes.length,
+          ChecksumSHA256: sha256(item.bytes),
+          ChecksumType: 'FULL_OBJECT',
+          Metadata: item.metadata,
+        };
       },
     },
     signPost: async (_client, options) => {
@@ -80,7 +75,7 @@ function setup(t) {
     const { body } = await api
       .post('/api/uploads')
       .set(access('admin'))
-      .send({ size: bytes.length })
+      .send({ size: bytes.length, sha256: sha256(bytes) })
       .expect(200);
     const metadata = {
       'preview-until': body.fields['x-amz-meta-preview-until'],
@@ -169,7 +164,7 @@ test('AWS signs the exact upload key, MIME type and content length', async (t) =
   });
   t.after(() => signer.destroy());
   const documents = createS3Documents({ bucket: 'bellproof-policy-test', client: signer });
-  const grant = await documents.grantUpload('admin-fixture', maxPdfBytes);
+  const grant = await documents.grantUpload('admin-fixture', maxPdfBytes, sha256('fixture'));
   const policy = JSON.parse(Buffer.from(grant.fields.Policy, 'base64').toString('utf8'));
   assert.ok(
     policy.conditions.some(
@@ -182,6 +177,7 @@ test('AWS signs the exact upload key, MIME type and content length', async (t) =
   );
   assert.ok(policy.conditions.some((row) => row.key === grant.fields.key));
   assert.ok(policy.conditions.some((row) => row['Content-Type'] === 'application/pdf'));
+  assert.ok(policy.conditions.some((row) => row['x-amz-checksum-sha256'] === sha256('fixture')));
   assert.ok(
     policy.conditions.some(
       (row) => row['x-amz-meta-preview-until'] === grant.fields['x-amz-meta-preview-until'],

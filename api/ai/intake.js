@@ -6,11 +6,20 @@ import { directiveIds, sampleBytes } from './directives.js'
 // provider labels belong to a single request, including simultaneous uploads.
 export function createIntake(options = {}) {
   const infer = configuredInference(options)
-  const readSample=options.readSample ?? sampleBytes
-  return async function ingest({ sampleId, bytes } = {}) {
-    if ((sampleId === undefined) === (bytes === undefined)) {
+  const { documents } = options
+  const readSample = documents?.readSample ?? options.readSample ?? sampleBytes
+  return async function ingest({ sampleId, bytes, uploadId, actor } = {}) {
+    const supplied = [sampleId, bytes, uploadId].filter((value) => value !== undefined)
+    if (supplied.length !== 1 || (uploadId !== undefined && !documents)) {
       return { document: null, issues: ['Provide one sample ID or PDF.'], report: null }
     }
+    if (documents && !infer && bytes === undefined) {
+      const document = uploadId !== undefined
+        ? await documents.reviewUpload(actor, uploadId)
+        : await documents.reviewSample(sampleId)
+      return { document, issues: [], report: null }
+    }
+    if (uploadId !== undefined) bytes = await documents.readUpload(actor, uploadId)
     if (sampleId !== undefined) {
       if (!directiveIds.includes(sampleId)) {
         return { document: null, issues: ['Unknown circular sample.'], report: null }

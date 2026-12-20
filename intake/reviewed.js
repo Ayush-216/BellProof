@@ -9,7 +9,11 @@ const approvedIds = new Map([
 ]);
 
 export function identify(bytes) {
-  const id = approvedIds.get(createHash("sha256").update(bytes).digest("hex"));
+  return identifyDigest(createHash("sha256").update(bytes).digest("hex"));
+}
+
+export function identifyDigest(digest) {
+  const id = approvedIds.get(digest);
   return structuredClone(documents.find((document) => document.id === id));
 }
 

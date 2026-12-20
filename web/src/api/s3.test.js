@@ -1,3 +1,5 @@
+import { TextEncoder } from 'node:util';
+import { createHash, webcrypto } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MOCK_PREVIEWS } from './mockData.js';
 import { api } from './client.js';
@@ -9,6 +11,15 @@ vi.hoisted(() => {
 const http = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock('axios', () => ({ default: { create: () => http } }));
 
+function testFile(bytes, name) {
+  vi.stubGlobal('crypto', webcrypto);
+  const file = new File([bytes], name);
+  Object.defineProperty(file, 'arrayBuffer', {
+    value: async () => new TextEncoder().encode(bytes).buffer,
+  });
+  return file;
+}
+
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
@@ -17,7 +28,7 @@ afterEach(() => {
 it('sends the PDF directly to S3 without API credentials and sends only an upload ID for preview', async () => {
   const fetch = vi.fn().mockResolvedValue({ ok: true, status: 204 });
   vi.stubGlobal('fetch', fetch);
-  const file = new File(['sample PDF'], 'circular.pdf', { type: 'application/pdf' });
+  const file = testFile('sample PDF', 'circular.pdf');
   http.post
     .mockResolvedValueOnce({
       data: {
@@ -28,7 +39,12 @@ it('sends the PDF directly to S3 without API credentials and sends only an uploa
     })
     .mockResolvedValueOnce({ data: MOCK_PREVIEWS['1056'] });
   await api.preview({ file });
-  expect(http.post).toHaveBeenNthCalledWith(1, '/uploads', { size: file.size }, expect.any(Object));
+  expect(http.post).toHaveBeenNthCalledWith(
+    1,
+    '/uploads',
+    { size: file.size, sha256: createHash('sha256').update('sample PDF').digest('base64') },
+    expect.any(Object),
+  );
   const [url, options] = fetch.mock.calls[0];
   expect(url).toBe('https://private-s3.example.invalid/');
   expect(options).toMatchObject({ method: 'POST', credentials: 'omit', redirect: 'error' });
@@ -52,7 +68,7 @@ it('stops after an upload fails and rejects non-HTTPS source links', async () =>
       fields: {},
     },
   });
-  await expect(api.preview({ file: new File(['pdf'], 'a.pdf') })).rejects.toMatchObject({
+  await expect(api.preview({ file: testFile('pdf', 'a.pdf') })).rejects.toMatchObject({
     code: 'UPLOAD_FAILED',
   });
   expect(http.post).toHaveBeenCalledTimes(1);

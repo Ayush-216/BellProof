@@ -23,6 +23,7 @@ try {
           ChecksumSHA256: Buffer.from(approvedDigest(id), 'hex').toString('base64'),
           IfNoneMatch: '*',
         }),
+        { abortSignal: AbortSignal.timeout(240000) },
       );
     } catch (error) {
       if (error.name !== 'PreconditionFailed')

@@ -3,7 +3,7 @@ import { GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { maxPdfBytes } from '../../intake/index.js';
-import { approvedDigest, identify } from '../../intake/reviewed.js';
+import { approvedDigest, identify, identifyDigest } from '../../intake/reviewed.js';
 
 const uploadSeconds = 300;
 const previewMinutes = 15;
@@ -58,7 +58,7 @@ export function createS3Documents({
     }
   }
 
-  async function grantUpload(subject, size) {
+  async function grantUpload(subject, size, sha256) {
     if (!Number.isSafeInteger(size) || size < 1 || size > maxPdfBytes) {
       throw new DocumentAccessError(
         400,
@@ -66,9 +66,18 @@ export function createS3Documents({
         'Choose a PDF between 1 byte and 15 MiB.',
       );
     }
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(sha256 ?? '')) {
+      throw new DocumentAccessError(
+        400,
+        'INVALID_CHECKSUM',
+        'Compute the PDF checksum and try again.',
+      );
+    }
     const uploadId = randomUUID();
     const fields = {
       'Content-Type': pdfType,
+      'x-amz-checksum-algorithm': 'SHA256',
+      'x-amz-checksum-sha256': sha256,
       success_action_status: '204',
       'x-amz-meta-preview-until': String(now() + previewMinutes * 60000),
       'x-amz-meta-expected-size': String(size),
@@ -87,38 +96,70 @@ export function createS3Documents({
     }
   }
 
-  async function readPdf(key, { staged = false } = {}) {
-    const object = await send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-    try {
-      if (
-        object.ContentType !== pdfType ||
-        !Number.isInteger(object.ContentLength) ||
-        object.ContentLength < 1 ||
-        object.ContentLength > maxPdfBytes
-      ) {
+  function verifyMetadata(object, staged) {
+    if (
+      object.ContentType !== pdfType ||
+      !Number.isInteger(object.ContentLength) ||
+      object.ContentLength < 1 ||
+      object.ContentLength > maxPdfBytes
+    ) {
+      throw new DocumentAccessError(
+        422,
+        'REVIEW_REQUIRED',
+        'Stored PDF metadata did not pass verification.',
+      );
+    }
+    if (staged) {
+      const expires = object.Metadata?.['preview-until'];
+      if (!/^\d{13}$/.test(expires ?? '') || Number(expires) <= now()) {
+        throw new DocumentAccessError(
+          410,
+          'UPLOAD_EXPIRED',
+          'The upload expired. Select the file and try again.',
+        );
+      }
+      if (object.Metadata?.['expected-size'] !== String(object.ContentLength)) {
         throw new DocumentAccessError(
           422,
           'REVIEW_REQUIRED',
-          'Stored PDF metadata did not pass verification.',
+          'The uploaded PDF size differs from the upload request.',
         );
       }
-      if (staged) {
-        const expires = object.Metadata?.['preview-until'];
-        if (!/^\d{13}$/.test(expires ?? '') || Number(expires) <= now()) {
-          throw new DocumentAccessError(
-            410,
-            'UPLOAD_EXPIRED',
-            'The upload expired. Select the file and try again.',
-          );
-        }
-        if (object.Metadata?.['expected-size'] !== String(object.ContentLength)) {
-          throw new DocumentAccessError(
-            422,
-            'REVIEW_REQUIRED',
-            'The uploaded PDF size differs from the upload request.',
-          );
-        }
-      }
+    }
+  }
+
+  async function reviewStoredPdf(key, staged = false) {
+    const object = await send(
+      new HeadObjectCommand({ Bucket: bucket, Key: key, ChecksumMode: 'ENABLED' }),
+    );
+    verifyMetadata(object, staged);
+    const checksum = object.ChecksumSHA256;
+    // This is the S3-validated full object checksum from a single-part upload.
+    // Object metadata supplied by the uploader cannot verify file integrity.
+    const document =
+      /^[A-Za-z0-9+/]{43}=$/.test(checksum ?? '') && object.ChecksumType !== 'COMPOSITE'
+        ? identifyDigest(Buffer.from(checksum, 'base64').toString('hex'))
+        : null;
+    if (!document)
+      throw new DocumentAccessError(
+        422,
+        'REVIEW_REQUIRED',
+        'PDF bytes do not match an approved historical circular.',
+      );
+    return document;
+  }
+
+  async function reviewSample(id) {
+    if (!approvedDigest(id)) throw missingDocument();
+    const document = await reviewStoredPdf(sourceKey(id));
+    if (document.id !== id) throw unavailable();
+    return document;
+  }
+
+  async function readPdf(key, { staged = false } = {}) {
+    const object = await send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    try {
+      verifyMetadata(object, staged);
       const chunks = [];
       let total = 0;
       for await (const chunk of object.Body) {
@@ -150,17 +191,8 @@ export function createS3Documents({
   }
 
   async function sourceLink(id) {
-    const digest = approvedDigest(id);
-    if (!digest) throw missingDocument();
+    await reviewSample(id);
     const Key = sourceKey(id);
-    const source = await send(
-      new HeadObjectCommand({ Bucket: bucket, Key, ChecksumMode: 'ENABLED' }),
-    );
-    if (
-      source.ContentType !== pdfType ||
-      source.ChecksumSHA256 !== Buffer.from(digest, 'hex').toString('base64')
-    )
-      throw unavailable();
     try {
       const url = await signGet(
         s3,
@@ -183,6 +215,8 @@ export function createS3Documents({
     grantUpload,
     readUpload: (subject, id) => readPdf(uploadKey(subject, id), { staged: true }),
     readSample,
+    reviewSample,
+    reviewUpload: (subject, id) => reviewStoredPdf(uploadKey(subject, id), true),
     sourceLink,
     close: () => {
       if (!client) s3.destroy();

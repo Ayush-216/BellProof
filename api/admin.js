@@ -8,7 +8,10 @@ import { DocumentAccessError } from './documents/s3.js'
 
 const sample = z.strictObject({ sampleId: z.enum(directiveIds) })
 const uploaded=z.strictObject({uploadId:z.uuid()})
-const uploadGrant=z.strictObject({size:z.int().min(1).max(maxPdfBytes)})
+const uploadGrant = z.strictObject({
+  size: z.int().min(1).max(maxPdfBytes),
+  sha256: z.string().regex(/^[A-Za-z0-9+/]{43}=$/)
+})
 const publication = z.strictObject({ draftId: z.uuid(), baseRevision: z.int().positive() })
 const resetBody = z.strictObject({})
 const json = express.json({ limit: '8kb', inflate: false })
@@ -47,8 +50,11 @@ export function createAdminRoutes({ store, ingest, documents }) {
     history: async (_req, res) => res.json(await store.history()),
     grantUpload: documents && [json, async(req,res)=>{
       const input=uploadGrant.safeParse(req.body)
-      if(!input.success)return badRequest(res,'Choose a PDF between 1 byte and 15 MiB.','INVALID_UPLOAD_SIZE')
-      res.json(await documents.grantUpload(principal(res),input.data.size))
+      if (!input.success) {
+        return badRequest(res, 'Send the PDF size and SHA-256 checksum. The maximum size is 15 MiB.', 'INVALID_UPLOAD')
+      }
+      const { size, sha256 } = input.data
+      res.json(await documents.grantUpload(principal(res), size, sha256))
     }],
     preview: [json, ...(documents?[]:[multipart]), async (req, res) => {
       if (req.is('multipart/form-data')) {
@@ -62,8 +68,7 @@ export function createAdminRoutes({ store, ingest, documents }) {
         const input=uploaded.safeParse(req.body)
         if(!input.success)return badRequest(res,'Send only the issued upload ID.','INVALID_UPLOAD')
         const actor=principal(res)
-        const bytes=await documents.readUpload(actor,input.data.uploadId)
-        return res.json(await preview({bytes,actor}))
+        return res.json(await preview({ uploadId: input.data.uploadId, actor }))
       }
       const input = sample.safeParse(req.body)
       if (!input.success) return badRequest(res, 'Choose one approved sample ID.', 'INVALID_SAMPLE')

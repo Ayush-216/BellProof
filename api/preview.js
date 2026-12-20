@@ -5,11 +5,11 @@ import { reviewError } from './ai/validation.js'
 // Create once per server. Only the intake adapter can supply a document.
 // Revision, historical documents and proposed decisions are server-owned.
 export function createPreview({ store, ingest = createIntake() }) {
-  return async function preview({ sampleId, bytes, actor } = {}) {
+  return async function preview({ sampleId, bytes, uploadId, actor } = {}) {
     const current = await store.readBoard()
     const baseRevision = current.revision
     const history = await store.documentsAt(baseRevision)
-    const { document, issues, report, failure } = await ingest({ sampleId, bytes })
+    const { document, issues, report, failure } = await ingest({ sampleId, bytes, uploadId, actor })
 
     if (!document || issues.length || (report && report.status !== 'VERIFIED_FOR_REVIEW')) {
       const error = reviewError(issues[0] || 'Document requires review before publication.', failure)

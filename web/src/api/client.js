@@ -86,7 +86,9 @@ function verifiedHttpsUrl(value) {
 }
 
 async function uploadDirectly(file) {
-  const grant = await call(http.post('/uploads', { size: file.size }, optionsForSession()));
+  const digest = await window.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  const sha256 = window.btoa(String.fromCharCode(...new Uint8Array(digest)));
+  const grant = await call(http.post('/uploads', { size: file.size, sha256 }, optionsForSession()));
   const payload = new FormData();
   for (const [field, value] of Object.entries(grant.fields)) payload.append(field, value);
   payload.append('file', file);
@@ -97,7 +99,7 @@ async function uploadDirectly(file) {
       body: payload,
       credentials: 'omit',
       redirect: 'error',
-      signal: window.AbortSignal.timeout(120000),
+      signal: window.AbortSignal.timeout(240000),
     });
     if (!result.ok) throw new Error('S3 rejected the upload.');
   } catch {

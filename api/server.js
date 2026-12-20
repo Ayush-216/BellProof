@@ -39,7 +39,7 @@ const documents =
 const app = createApp({
   store,
   documents,
-  ingest: createIntake({ env, readSample: documents?.readSample }),
+  ingest: createIntake({ env, documents }),
   identity,
   source,
 });
