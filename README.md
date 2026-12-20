@@ -2,7 +2,7 @@
 
 **School attendance advisories with a source for every decision.**
 
-[Open the live app](https://candidate.d2f6m60ul1sdab.amplifyapp.com/) ? [Run locally](#run-locally) ? [Evaluation](#what-we-measured) ? [Team](#team-and-contributions)
+[Open the live app](https://candidate.d2f6m60ul1sdab.amplifyapp.com/) / [Run locally](#run-locally) / [Evaluation](#what-we-measured) / [Team](#team-and-contributions)
 
 > Built for Winter Hacks. BellProof replays three Delhi Directorate of Education circulars from December 2025. Use your school's official communications for current attendance decisions.
 
@@ -10,7 +10,7 @@
 
 A parent with two children can read one school notice and still have two different answers about whether they should attend in person. Winter advisories can apply to only some classes, contain exceptions, or refer families back to an earlier notice. School staff have to reconcile those details before sharing an update.
 
-We chose this problem by replaying **Circulars 1054, 1056, and 1071**. Circular 1056 moved younger classes online while preserving earlier instructions for other classes. That partial amendment shaped the project. BellProof resolves each grade separately and shows the chain of circulars behind the result. The replay covers Classes I?XII. [Historical cases and source links](data/bellproof.json)
+We chose this problem by replaying **Circulars 1054, 1056, and 1071**. Circular 1056 moved younger classes online while preserving earlier instructions for other classes. That partial amendment shaped the project. BellProof resolves each grade separately and shows the chain of circulars behind the result. The replay covers Classes I through XII. [Historical cases and source links](data/bellproof.json)
 
 ## What works today
 
@@ -30,19 +30,7 @@ We chose this problem by replaying **Circulars 1054, 1056, and 1071**. Circular 
 
 ## Architecture and technology choices
 
-```mermaid
-flowchart LR
-    User[Parent or administrator] --> Web[React on AWS Amplify]
-    Web <-->|Sign-in and registration| Auth[Amazon Cognito]
-    Web -->|Access token| Gateway[Amazon API Gateway]
-    Gateway --> Lambda[Node.js and Express on Lambda]
-    Lambda --> Cedar[Cedar authorization]
-    Lambda --> Engine[Policy resolution and reviewed intake]
-    Lambda --> Data[(Amazon DynamoDB)]
-    Web <-->|Signed upload and download| Docs[(Private Amazon S3)]
-    Lambda -->|Checksums and signed access| Docs
-    Lambda --> Logs[Amazon CloudWatch]
-```
+![BellProof AWS architecture showing React on Amplify, Cognito, API Gateway, Express on Lambda, private S3, DynamoDB, and CloudWatch](docs/bellproof-architecture.svg)
 
 | Technology | Why we chose it |
 | --- | --- |
@@ -58,15 +46,19 @@ See the [deployment guide](infra/README.md) for the Cognito, DynamoDB, S3, Lambd
 
 ## What we measured
 
+| **+75.76 percentage points** | **100% fewer unsafe passes** | **100% valid acceptance** | **36/36 historical checks** |
+| --- | --- | --- | --- |
+| Unsafe proposals flagged rose from **24.24% to 100%** on the same 33 cases. | Unsafe proposals accepted dropped from **25 to 0** on the same cases. | All **10 of 10** valid proposals still passed the revised validator. | All **36 mode checks** and **36 evidence checks** passed across three dates. |
+
 ### Policy proposal benchmark
 
-We replayed **43 hand-labelled proposals**. Twenty were derived from the three Delhi circulars and 23 were synthetic. The same cases were used to identify and fix validator errors.
+We replayed **43 hand-labelled proposals**. Twenty were derived from the three Delhi circulars and 23 were synthetic. The same cases were used to identify and fix validator errors. Compared with the first semantic pass, the revised checks eliminated the remaining **one unsafe pass** and recovered **one valid proposal** that had been incorrectly flagged.
 
-| Validator | Flagged for review out of 33 unsafe proposals | Unsafe proposals accepted | Valid proposals accepted out of 10 |
+| Validator | Unsafe proposals flagged | Unsafe proposals accepted | Valid proposals accepted |
 | --- | ---: | ---: | ---: |
-| Schema and literal evidence | 8 | 25 | 10 |
-| Initial semantic checks | 32 | 1 | 9 |
-| Revised shared validator | **33** | **0** | **10** |
+| Schema and literal evidence | 8/33 (24.24%) | 25/33 (75.76%) | 10/10 (100%) |
+| Initial semantic checks | 32/33 (96.97%) | 1/33 (3.03%) | 9/10 (90%) |
+| Revised shared validator | **33/33 (100%)** | **0/33 (0%)** | **10/10 (100%)** |
 
 A concrete failure was adding Class X to a rule backed by a genuine quote about classes through IX and Class XI. Literal evidence matched. The revised validator flagged the unsupported grade. These numbers describe **an offline regression suite**. They do not estimate production accuracy or live model hallucination rates. [Benchmark method and limitations](api/ai/benchmark/README.md)
 
@@ -109,7 +101,7 @@ For PDF upload and PDF-backed tests, place the approved originals in `data/1054.
 | Command | What it checks |
 | --- | --- |
 | `npm test` | API, engine, intake, and frontend tests |
-| `npm run lint` ? `npm run build` | Frontend checks and production bundle |
+| `npm run lint` / `npm run build` | Frontend checks and production bundle |
 | `npm run evaluate` | Historical grade-level replay |
 | `npm run ai:benchmark` | Offline 43-case proposal regression suite |
 | `npm run ai:benchmark -- --pdfs` | Replay the benchmark against approved local PDFs |
@@ -126,7 +118,7 @@ For PDF upload and PDF-backed tests, place the approved originals in `data/1054.
 
 | Teammate | Ownership and shipped work | Original work |
 | --- | --- | --- |
-| **Ayush Pandey** | Express API, AI extraction adapters and semantic validation, AWS infrastructure, and end-to-end integration and verification. | [API and Cedar](https://github.com/Ayush-216/ColDBlooded/commit/f73f694) ? [Provider fallback](https://github.com/Ayush-216/ColDBlooded/commit/c43a2c9) ? [Lambda deployment](https://github.com/Ayush-216/ColDBlooded/commit/7ee162b) |
-| **Ashish** | Reviewed PDF intake, verification of page-grounded source evidence, and historical intake tests. | [Circular intake](https://github.com/Ayush-216/ColDBlooded/commit/e9fa8b3) ? [Intake and evidence tests](https://github.com/Ayush-216/ColDBlooded/commit/520f873) |
-| **Rishabh** | Temporal policy resolution, grade-level comparisons, inherited references, evidence tracing, and historical replay tests. | [Policy engine](https://github.com/Ayush-216/ColDBlooded/commit/af3c478) ? [Evidence tracing](https://github.com/Ayush-216/ColDBlooded/commit/49a8d10) ? [Historical tests](https://github.com/Ayush-216/ColDBlooded/commit/0efcc1f) |
-| **Sourabh** | React workspace, parent and admin dashboard design, responsive role navigation, and cloud UI polish. His later dashboard work was adapted to the final deployment. | [Dashboards](https://github.com/Ayush-216/ColDBlooded/commit/1e18944) ? [UI polish and cloud candidate](https://github.com/Ayush-216/ColDBlooded/commit/94d0114) ? [Dashboard integration](https://github.com/Ayush-216/ColDBlooded/commit/14dc655) |
+| **Ayush Pandey** | Express API, AI extraction adapters and semantic validation, AWS infrastructure, and end-to-end integration and verification. | [API and Cedar](https://github.com/Ayush-216/ColDBlooded/commit/f73f694) / [Provider fallback](https://github.com/Ayush-216/ColDBlooded/commit/c43a2c9) / [Lambda deployment](https://github.com/Ayush-216/ColDBlooded/commit/7ee162b) |
+| **Ashish** | Reviewed PDF intake, verification of page-grounded source evidence, and historical intake tests. | [Circular intake](https://github.com/Ayush-216/ColDBlooded/commit/e9fa8b3) / [Intake and evidence tests](https://github.com/Ayush-216/ColDBlooded/commit/520f873) |
+| **Rishabh** | Temporal policy resolution, grade-level comparisons, inherited references, evidence tracing, and historical replay tests. | [Policy engine](https://github.com/Ayush-216/ColDBlooded/commit/af3c478) / [Evidence tracing](https://github.com/Ayush-216/ColDBlooded/commit/49a8d10) / [Historical tests](https://github.com/Ayush-216/ColDBlooded/commit/0efcc1f) |
+| **Sourabh** | React workspace, parent and admin dashboard design, responsive role navigation, and cloud UI polish. His later dashboard work was adapted to the final deployment. | [Dashboards](https://github.com/Ayush-216/ColDBlooded/commit/1e18944) / [UI polish and cloud candidate](https://github.com/Ayush-216/ColDBlooded/commit/94d0114) / [Dashboard integration](https://github.com/Ayush-216/ColDBlooded/commit/14dc655) |
