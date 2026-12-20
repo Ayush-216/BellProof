@@ -1,7 +1,19 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Bell, FileCheck2, ShieldCheck, Users } from 'lucide-react';
+import { Bell, Eye, EyeOff, FileCheck2, ShieldCheck, Users } from 'lucide-react';
 import { api, authMode } from '../api/client.js';
+
+function PasswordInput(props) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <span className="relative mt-2 block">
+      <input {...props} type={visible ? 'text' : 'password'} className="block w-full rounded-xl border border-line bg-surface-2 p-3 pr-12" />
+      <button type="button" aria-label={visible ? 'Hide password' : 'Show password'} title={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)} className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink">
+        {visible ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+      </button>
+    </span>
+  );
+}
 
 function GateShell({ title, description, children, footer }) {
   return (
@@ -170,15 +182,13 @@ function CloudAccountGate({ children }) {
         {mode !== 'forgot' && (
           <label className="block font-bold">
             {mode === 'reset' ? 'New password' : 'Password'}
-            <input
-              type="password"
+            <PasswordInput
               required={mode !== 'confirm'}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
               minLength={12}
               maxLength={128}
-              className="mt-2 block w-full rounded-xl border border-line bg-surface-2 p-3"
             />
           </label>
         )}
@@ -318,14 +328,12 @@ function LocalAccountGate({ children }) {
         </label>
         <label className="block font-bold">
           Password
-          <input
-            type="password"
+          <PasswordInput
             required
             name="password"
             autoComplete={register ? 'new-password' : 'current-password'}
             minLength={12}
             maxLength={128}
-            className="mt-2 block w-full rounded-xl border border-line bg-surface-2 p-3"
           />
         </label>
         {register && (
@@ -340,12 +348,7 @@ function LocalAccountGate({ children }) {
               </summary>
               <label className="mt-2 block text-sm">
                 Invitation code
-                <input
-                  name="invite"
-                  type="password"
-                  autoComplete="off"
-                  className="mt-2 block w-full rounded-xl border border-line bg-surface-2 p-3"
-                />
+                <PasswordInput name="invite" autoComplete="off" />
               </label>
             </details>
           </>
