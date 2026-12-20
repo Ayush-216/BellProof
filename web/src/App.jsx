@@ -36,7 +36,7 @@ import {
 } from './lib/role.js';
 import {
   InformationPage,
-  isInformationPage,
+  informationPaths,
   PublicHome,
   SiteFooter,
   SiteLayout,
@@ -90,22 +90,24 @@ function PageFallback() {
 
 export default function App() {
   const { pathname } = useLocation();
-  if (isInformationPage(pathname))
-    return (
+  if (apiMode === 'mock') return <Dashboard />;
+  const Gate = cognitoEnabled ? CognitoGate : AccountGate;
+  let guestPage;
+  if (informationPaths.includes(pathname)) {
+    guestPage = (
       <SiteLayout>
         <InformationPage pathname={pathname} />
       </SiteLayout>
     );
-  if (cognitoEnabled && apiMode === 'http' && pathname === '/')
-    return (
+  } else if (cognitoEnabled && pathname === '/') {
+    guestPage = (
       <SiteLayout>
         <PublicHome />
       </SiteLayout>
     );
-  if (apiMode === 'mock') return <Dashboard />;
-  const Gate = cognitoEnabled ? CognitoGate : AccountGate;
+  }
   return (
-    <Gate>
+    <Gate guestPage={guestPage}>
       {(account, logout) => <Dashboard key={account.binding} account={account} logout={logout} />}
     </Gate>
   );
@@ -418,6 +420,13 @@ function Dashboard({ account, logout }) {
           )}
           <Suspense fallback={<PageFallback />}>
             <Routes>
+              {informationPaths.map((path) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={<InformationPage pathname={path} role={account?.role} />}
+                />
+              ))}
               <Route
                 path="/"
                 element={

@@ -39,7 +39,7 @@ export default function AuthEntry({ mode, onContinue, busy, error }) {
             <p className="font-display text-3xl leading-tight font-bold sm:text-4xl">
               The circular. The class. The instruction.
             </p>
-            <p className="mt-3 text-white/85">Delhi school advisories ? Historical replay</p>
+            <p className="mt-3 text-white/85">Delhi school advisories &middot; Historical replay</p>
           </div>
         </div>
       </aside>
@@ -65,7 +65,7 @@ export default function AuthEntry({ mode, onContinue, busy, error }) {
           onClick={onContinue}
           className="mt-6 flex w-full items-center justify-between gap-3 rounded-xl bg-primary px-4 py-3 text-left font-bold text-white transition-colors hover:bg-primary-deep disabled:cursor-wait disabled:opacity-65"
         >
-          {busy ? 'Opening secure sign-in?' : button}
+          {busy ? 'Opening secure sign-in...' : button}
           <ArrowRight size={17} aria-hidden="true" />
         </button>
         <p className="mt-3 flex items-center gap-2 text-sm text-muted">

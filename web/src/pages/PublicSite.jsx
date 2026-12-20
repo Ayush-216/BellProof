@@ -15,7 +15,7 @@ const information = {
     sections: [
       [
         'For families',
-        'Save each child?s class and see the published attendance instruction with its source circular.',
+        "Save each child's class and see the published attendance instruction with its source circular.",
       ],
       [
         'For school administrators',
@@ -69,7 +69,7 @@ const information = {
     sections: [
       [
         'Check current instructions with your school',
-        'Use your school?s current official communication for attendance decisions. BellProof covers a historical set of Delhi circulars.',
+        "Use your school's current official communication for attendance decisions. BellProof covers a historical set of Delhi circulars.",
       ],
       [
         'Use the workspace responsibly',
@@ -87,7 +87,9 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-surface">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-6 sm:px-8">
-        <p className="text-sm text-muted">BellProof ? Delhi school circulars, December 2025</p>
+        <p className="text-sm text-muted">
+          BellProof &middot; Delhi school circulars, December 2025
+        </p>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
           {links.map(([to, label]) => (
             <Link key={to} to={to} className="text-muted transition-colors hover:text-primary-text">
@@ -137,18 +139,31 @@ export function SiteLayout({ children }) {
   );
 }
 
-export function isInformationPage(pathname) {
-  return Object.hasOwn(information, pathname);
-}
+export const informationPaths = Object.keys(information);
 
-export function InformationPage({ pathname }) {
+const signedInHelp = {
+  parent: [
+    'Family workspace',
+    'Open Children to save or update the classes you follow. Open Official Sources to see the circulars and evidence behind the published advisory.',
+  ],
+  admin: [
+    'Administrator workspace',
+    'Open Review circulars to preview an approved PDF before publishing. Open Publication history to see prior advisories, or Settings to restore the initial replay.',
+  ],
+};
+
+export function InformationPage({ pathname, role }) {
   const { title, intro, sections } = information[pathname];
+  const workspaceHelp = pathname === '/help' ? signedInHelp[role] : null;
+  const content = workspaceHelp ? [workspaceHelp] : sections;
   return (
     <article className="rise-in mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
       <h1 className="font-display text-4xl font-bold sm:text-5xl">{title}</h1>
-      <p className="mt-4 text-lg text-muted">{intro}</p>
+      <p className="mt-4 text-lg text-muted">
+        {workspaceHelp ? 'Use the workspace navigation to find these tools.' : intro}
+      </p>
       <div className="mt-8 divide-y divide-line border-y border-line">
-        {sections.map(([heading, content]) => (
+        {content.map(([heading, content]) => (
           <section key={heading} className="py-6">
             <h2 className="text-xl font-bold">{heading}</h2>
             <p className="mt-2 leading-relaxed text-muted">{content}</p>
@@ -173,7 +188,7 @@ export function PublicHome() {
             </p>
             <Link
               to="/sign-in"
-              className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-navy transition-transform hover:-translate-y-0.5"
+              className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-[#124536] transition-transform hover:-translate-y-0.5"
             >
               Parent sign-in <ArrowRight size={17} aria-hidden="true" />
             </Link>

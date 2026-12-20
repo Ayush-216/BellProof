@@ -5,7 +5,7 @@ import { SiteLayout } from './PublicSite.jsx';
 import { api } from '../api/client.js';
 import { endCognitoSession, readCognitoUser, startCognitoLogin } from '../api/cognito.js';
 
-export default function CognitoGate({ children }) {
+export default function CognitoGate({ children, guestPage }) {
   const { pathname } = useLocation();
   const mode =
     pathname === '/sign-up'
@@ -58,6 +58,7 @@ export default function CognitoGate({ children }) {
       </main>
     );
   if (account) return children(account, endCognitoSession);
+  if (guestPage) return guestPage;
   return (
     <SiteLayout>
       <AuthEntry mode={mode} busy={busy} error={error} onContinue={signIn} />

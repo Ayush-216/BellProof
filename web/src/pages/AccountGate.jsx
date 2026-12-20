@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api/client.js';
 
-export default function AccountGate({ children }) {
+export default function AccountGate({ children, guestPage }) {
   const [account, setAccount] = useState(undefined);
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,6 +57,7 @@ export default function AccountGate({ children }) {
   }
   if (account === undefined) return <p className="p-8">Restoring session...</p>;
   if (account) return children(account, logout);
+  if (guestPage) return guestPage;
   return (
     <main className="mx-auto max-w-lg px-5 py-12">
       <div className="hero-panel">
