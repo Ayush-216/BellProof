@@ -64,8 +64,10 @@ describe('AdminPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /circular 1071/i }));
 
-    expect(await screen.findByText('STALE — DO NOT PUBLISH')).toBeInTheDocument();
+    expect(await screen.findByText('OUTDATED — DO NOT PUBLISH')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /press and hold to publish/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /refresh and preview again/i })).toBeEnabled();
+    for (const retry of screen.getAllByRole('button', { name: /refresh and preview again/i })) {
+      expect(retry).toBeEnabled();
+    }
   });
 });

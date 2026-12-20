@@ -42,7 +42,7 @@ describe('demo role gate', () => {
     expect(
       await screen.findByRole('heading', { name: /does my child go to school/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText('PARENT ROLE')).toBeInTheDocument();
+    expect(screen.getByText('Parent')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^admin$/i })).not.toBeInTheDocument();
     expect(sessionStorage.getItem('bellproof:demo-role')).toBe('parent');
 
@@ -62,20 +62,20 @@ describe('demo role gate', () => {
     );
     expect(
       await screen.findByRole('heading', {
-        name: role === 'admin' ? /review evidence/i : /does my child/i,
+        name: role === 'admin' ? /^overview$/i : /does my child/i,
       }),
     ).toBeVisible();
   });
-  it('redirects an admin opening a family URL back to review', async () => {
+  it('redirects an admin opening a family URL back to the overview', async () => {
     sessionStorage.setItem('bellproof:demo-role', 'admin');
     renderApp('/family');
-    expect(await screen.findByRole('heading', { name: /review evidence/i })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: /^overview$/i })).toBeVisible();
     expect(screen.queryByText('Your children')).toBeNull();
     expect(screen.queryByRole('link', { name: /family/i })).toBeNull();
   });
   it('denies a parent who requests Admin, then allows an explicit role switch', async () => {
     sessionStorage.setItem('bellproof:demo-role', 'parent');
-    renderApp('/admin');
+    renderApp('/admin/review');
     expect(
       await screen.findByRole('heading', { name: /parents cannot open admin/i }),
     ).toBeInTheDocument();
@@ -83,11 +83,9 @@ describe('demo role gate', () => {
     await userEvent.click(screen.getByRole('button', { name: /switch demo role/i }));
     await userEvent.click(screen.getByRole('button', { name: /continue as admin/i }));
 
-    expect(
-      await screen.findByRole('heading', { name: /review evidence\. then publish/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('ADMIN ROLE')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^overview$/i })).toBeInTheDocument();
+    expect(screen.getByText('Administrator')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^family$/i })).toBeNull();
-    expect(screen.getByRole('link', { name: /^admin$/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /review circulars/i }).length).toBeGreaterThan(0);
   });
 });

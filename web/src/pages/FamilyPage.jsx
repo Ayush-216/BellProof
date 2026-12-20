@@ -1,10 +1,11 @@
-import { api } from '../api/client.js';
+import { api, apiMode, s3DocumentsEnabled } from '../api/client.js';
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
-import { ArrowRight, CalendarDays, CircleHelp, Plus, ShieldCheck } from 'lucide-react';
+import { Link, useOutletContext } from 'react-router-dom';
+import { CalendarDays, Check, Lock, Pencil, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import ChildCard from '../components/ChildCard.jsx';
-import { classLabel, formatDate } from '../lib/format.js';
-import { modeMeta } from '../lib/modes.js';
+import EvidenceChain, { SourceDownload } from '../components/EvidenceChain.jsx';
+import { classLabel, formatDate, roman } from '../lib/format.js';
+import { SOURCE_URLS, TIMELINE, modeMeta } from '../lib/modes.js';
 import { randomId } from '../lib/id.js';
 
 const MAX_CHILDREN = 4;
@@ -16,7 +17,7 @@ const DEFAULT_CHILDREN = [
 function normalizeChildren(value) {
   if (!Array.isArray(value) || value.length === 0) return DEFAULT_CHILDREN;
   const seen = new Set();
-  const normalized = value.slice(0, MAX_CHILDREN).map((child, index) => {
+  return value.slice(0, MAX_CHILDREN).map((child, index) => {
     let id = typeof child?.id === 'string' && child.id ? child.id : `child-${index + 1}`;
     while (seen.has(id)) id = `${id}-${index + 1}`;
     seen.add(id);
@@ -24,26 +25,35 @@ function normalizeChildren(value) {
     return {
       id,
       label: `Child ${index + 1}`,
-      name:
-        typeof child?.name === 'string'
-          ? child.name.slice(0, 24)
-          : typeof child?.label === 'string'
-            ? child.label.slice(0, 24)
-            : `Child ${index + 1}`,
+      name: typeof child?.name === 'string' ? child.name.slice(0, 24) : `Child ${index + 1}`,
       grade: Number.isInteger(grade) && grade >= 1 && grade <= 12 ? grade : 1,
     };
   });
-  return normalized.length ? normalized : DEFAULT_CHILDREN;
 }
 
-export default function FamilyPage() {
+function PageHeader({ eyebrow, title, description, action }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+      <div>
+        <p className="text-xs font-extrabold tracking-widest text-primary-text">{eyebrow}</p>
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight">{title}</h1>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">{description}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export default function FamilyPage({ view = 'overview' }) {
   const { account, board, previousModes, loading, loadError, refresh } = useOutletContext();
   const [children, setChildren] = useState(DEFAULT_CHILDREN);
-  const [saved, setSaved] = useState(DEFAULT_CHILDREN);
   const [version, setVersion] = useState(account ? null : 0);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
-  const dirty = saved !== children;
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [draftChildren, setDraftChildren] = useState(DEFAULT_CHILDREN);
+  const [confirming, setConfirming] = useState(false);
+
   useEffect(() => {
     if (!account) return;
     let active = true;
@@ -51,89 +61,65 @@ export default function FamilyPage() {
       (data) => {
         if (!active) return;
         const profiles = normalizeChildren(data.children);
-        setSaved(profiles);
         setChildren(profiles);
         setVersion(data.version);
       },
-      (err) => {
-        if (active) setProblem(err.message);
-      },
+      (err) => active && setProblem(err.message),
     );
     return () => {
       active = false;
     };
   }, [account]);
-  useEffect(() => {
-    if (!account || !dirty) return;
-    function warn(event) {
-      event.preventDefault();
-      event.returnValue = true;
-    }
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, account]);
-  async function save() {
-    setSaving(true);
-    setProblem('');
-    try {
-      const result = await api.saveFamily(version, children);
-      const profiles = normalizeChildren(result.children);
-      setVersion(result.version);
-      setSaved(profiles);
-      setChildren(profiles);
-    } catch (err) {
-      setProblem(err.message);
-    } finally {
-      setSaving(false);
-    }
-  }
+
   const decisionsByGrade = useMemo(
-    () => new Map((board?.decisions ?? []).map((decision) => [decision.grade, decision])),
+    () => new Map((board?.decisions ?? []).map((d) => [d.grade, d])),
     [board],
   );
   const summaries = children.map((child) => ({
     child,
     decision: decisionsByGrade.get(child.grade),
   }));
-  const modesDiffer = new Set(summaries.map(({ decision }) => decision?.mode)).size > 1;
   const changedCount = summaries.filter(
     ({ child, decision }) =>
       previousModes[child.grade] && decision && previousModes[child.grade] !== decision.mode,
   ).length;
   const reviewCount = summaries.filter(({ decision }) => decision?.mode === 'needs_review').length;
+  const draftChanged = JSON.stringify(draftChildren) !== JSON.stringify(children);
+  const draftValid = draftChildren.length > 0 && draftChildren.every((c) => c.name.trim());
 
-  const changeName = (id, name) =>
-    setChildren((current) =>
-      current.map((child) => (child.id === id ? { ...child, name } : child)),
-    );
-
-  const changeGrade = (id, grade) =>
-    setChildren((current) =>
-      current.map((child) => (child.id === id ? { ...child, grade } : child)),
-    );
-
-  const addChild = (grade = 10) =>
-    setChildren((current) => {
-      if (current.length >= MAX_CHILDREN) return current;
-      return [
-        ...current,
-        {
-          id: randomId('child'),
-          label: `Child ${current.length + 1}`,
-          name: 'New student',
-          grade,
-        },
-      ];
-    });
-
-  const removeChild = (id) =>
-    setChildren((current) =>
-      current.length <= 1
-        ? current
-        : current
-            .filter((child) => child.id !== id)
-            .map((child, index) => ({ ...child, label: `Child ${index + 1}` })),
-    );
+  function openEditor() {
+    setDraftChildren(structuredClone(children));
+    setConfirming(false);
+    setProblem('');
+    setEditorOpen(true);
+  }
+  function closeEditor() {
+    if (saving) return;
+    setEditorOpen(false);
+    setConfirming(false);
+  }
+  async function confirmSave() {
+    const profiles = normalizeChildren(draftChildren.map((c) => ({ ...c, name: c.name.trim() })));
+    if (!account) {
+      setChildren(profiles);
+      closeEditor();
+      return;
+    }
+    setSaving(true);
+    setProblem('');
+    try {
+      const result = await api.saveFamily(version, profiles);
+      setChildren(normalizeChildren(result.children));
+      setVersion(result.version);
+      setEditorOpen(false);
+      setConfirming(false);
+    } catch (err) {
+      setProblem(err.message);
+      setConfirming(false);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (version === null)
     return (
@@ -141,195 +127,433 @@ export default function FamilyPage() {
         {problem || 'Loading family profiles...'}
       </p>
     );
-  if (loading && !board) {
+  if (loading && !board)
     return (
       <section aria-busy="true" aria-label="Loading the published advisory">
-        <div className="skeleton h-64 w-full" />
-        <div className="mt-6 grid gap-5 md:grid-cols-2">
-          <div className="skeleton h-80 w-full" />
-          <div className="skeleton h-80 w-full" />
-        </div>
+        <div className="skeleton h-40 w-full" />
+        <div className="skeleton mt-5 h-80 w-full" />
       </section>
     );
-  }
-
-  if (!board) {
+  if (!board)
     return (
       <section className="panel mx-auto max-w-2xl p-6 sm:p-8">
-        <h1 className="font-display text-3xl font-bold">The advisory could not be loaded</h1>
-        <p className="mt-2 leading-relaxed text-muted">
-          {loadError?.message ?? 'Something went wrong.'}
-        </p>
+        <h1 className="text-3xl font-extrabold">The advisory could not be loaded</h1>
+        <p className="mt-2 text-muted">{loadError?.message ?? 'Something went wrong.'}</p>
         <button
           type="button"
           onClick={refresh}
-          className="mt-5 rounded-xl bg-primary px-4 py-2.5 text-sm font-extrabold text-white hover:bg-primary-strong"
+          className="mt-5 rounded-lg bg-primary px-4 py-2.5 text-sm font-extrabold text-white"
         >
           Try again
         </button>
       </section>
     );
-  }
+
+  const editor = editorOpen && (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-children-title"
+    >
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-surface shadow-2xl sm:rounded-2xl">
+        <div className="sticky top-0 flex items-start justify-between gap-4 border-b border-line bg-surface px-6 py-5">
+          <div>
+            <h2 id="edit-children-title" className="text-xl font-extrabold">
+              {confirming ? 'Confirm profile changes' : 'Edit student details'}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              {confirming
+                ? 'Review the locked details that will be saved to your account.'
+                : 'Changes are not applied until you review and confirm them.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={closeEditor}
+            disabled={saving}
+            className="rounded-lg border border-line p-2"
+            aria-label="Close editor"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {!confirming ? (
+          <div className="space-y-4 px-6 py-5">
+            {draftChildren.map((child, index) => (
+              <fieldset key={child.id} className="rounded-xl border border-line bg-surface-2 p-4">
+                <legend className="px-1 text-sm font-extrabold">Student {index + 1}</legend>
+                <div className="grid gap-4 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+                  <label className="text-sm font-bold">
+                    Student name
+                    <input
+                      value={child.name}
+                      maxLength={24}
+                      onChange={(e) =>
+                        setDraftChildren((rows) =>
+                          rows.map((r) => (r.id === child.id ? { ...r, name: e.target.value } : r)),
+                        )
+                      }
+                      className="mt-1.5 block w-full rounded-lg border border-line bg-surface px-3 py-2.5"
+                      aria-label={`Student name for child ${index + 1}`}
+                    />
+                  </label>
+                  <label className="text-sm font-bold">
+                    Class
+                    <select
+                      value={child.grade}
+                      onChange={(e) =>
+                        setDraftChildren((rows) =>
+                          rows.map((r) =>
+                            r.id === child.id ? { ...r, grade: Number(e.target.value) } : r,
+                          ),
+                        )
+                      }
+                      className="mt-1.5 block w-full rounded-lg border border-line bg-surface px-3 py-2.5"
+                      aria-label={`Change class for child ${index + 1}`}
+                    >
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => (
+                        <option key={grade} value={grade}>
+                          Class {roman(grade)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={draftChildren.length <= 1}
+                    onClick={() =>
+                      setDraftChildren((rows) => rows.filter((r) => r.id !== child.id))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2.5 text-sm font-bold text-rust disabled:opacity-40"
+                  >
+                    <Trash2 className="h-4 w-4" /> Remove
+                  </button>
+                </div>
+              </fieldset>
+            ))}
+            {draftChildren.length < MAX_CHILDREN && (
+              <button
+                type="button"
+                onClick={() =>
+                  setDraftChildren((rows) => [
+                    ...rows,
+                    {
+                      id: randomId('child'),
+                      label: `Child ${rows.length + 1}`,
+                      name: '',
+                      grade: 1,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-2 rounded-lg border border-primary px-3.5 py-2.5 text-sm font-extrabold text-primary-text"
+              >
+                <Plus className="h-4 w-4" /> Add a child
+              </button>
+            )}
+            {problem && (
+              <p role="alert" className="text-sm font-bold text-rust">
+                {problem}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-5">
+              <button
+                type="button"
+                onClick={closeEditor}
+                className="rounded-lg border border-line px-4 py-2.5 text-sm font-extrabold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!draftChanged || !draftValid}
+                onClick={() => setConfirming(true)}
+                className="rounded-lg bg-primary px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-45"
+              >
+                Review changes
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="px-6 py-5">
+            <div className="overflow-hidden rounded-xl border border-line">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-surface-2">
+                  <tr>
+                    <th className="px-4 py-3">Student</th>
+                    <th className="px-4 py-3">Class</th>
+                    <th className="px-4 py-3">Instruction after save</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {draftChildren.map((child) => {
+                    const meta = modeMeta(decisionsByGrade.get(child.grade)?.mode);
+                    return (
+                      <tr key={child.id} className="border-t border-line">
+                        <td className="px-4 py-3 font-extrabold">{child.name.trim()}</td>
+                        <td className="px-4 py-3">{classLabel(child.grade)}</td>
+                        <td className="px-4 py-3">{meta.shortLabel}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-4 flex gap-2 text-sm text-muted">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" /> After confirmation, these details are
+              locked again. You can edit them later from Children.
+            </p>
+            {problem && (
+              <p role="alert" className="mt-3 text-sm font-bold text-rust">
+                {problem}
+              </p>
+            )}
+            <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-line pt-5">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setConfirming(false)}
+                className="rounded-lg border border-line px-4 py-2.5 text-sm font-extrabold"
+              >
+                Back to editing
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={confirmSave}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50"
+              >
+                <Check className="h-4 w-4" /> {saving ? 'Saving...' : 'Confirm and save'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  if (view === 'children')
+    return (
+      <section>
+        <PageHeader
+          eyebrow="FAMILY ACCOUNT"
+          title="Children"
+          description="Student details are locked to prevent accidental changes. Use Edit details, review the changes, then confirm."
+          action={
+            <button
+              type="button"
+              onClick={openEditor}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-extrabold text-white"
+            >
+              <Pencil className="h-4 w-4" /> Edit details
+            </button>
+          }
+        />
+        {problem && (
+          <p role="alert" className="mt-4 font-bold text-rust">
+            {problem}
+          </p>
+        )}
+        <div className="panel mt-6 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <h2 className="font-extrabold">Saved student profiles</h2>
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted">
+              <Lock className="h-3.5 w-3.5" /> LOCKED
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="bg-surface-2 text-muted">
+                <tr>
+                  <th className="px-5 py-3">Student</th>
+                  <th className="px-5 py-3">Class</th>
+                  <th className="px-5 py-3">Current instruction</th>
+                  <th className="px-5 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summaries.map(({ child, decision }) => {
+                  const meta = modeMeta(decision?.mode);
+                  return (
+                    <tr key={child.id} className="border-t border-line">
+                      <td className="px-5 py-4 font-extrabold">{child.name}</td>
+                      <td className="px-5 py-4">{classLabel(child.grade)}</td>
+                      <td className="px-5 py-4">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${meta.soft}`}
+                        >
+                          {meta.shortLabel}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-muted">Saved to account</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p className="mt-4 text-sm text-muted">
+          Profiles are private to your account and are used only to match each child to the correct
+          class instruction.
+        </p>
+        {editor}
+      </section>
+    );
+
+  if (view === 'sources')
+    return (
+      <section>
+        <PageHeader
+          eyebrow="EVIDENCE"
+          title="Official sources"
+          description="Every published instruction is tied to the circular and page that supports it."
+        />
+        <div className="panel mt-6 overflow-hidden">
+          <div className="border-b border-line px-5 py-4">
+            <h2 className="font-extrabold">Circulars used in the current advisory</h2>
+          </div>
+          <ul className="divide-y divide-line">
+            {TIMELINE.filter((step) =>
+              new Set(
+                board.decisions.flatMap((decision) =>
+                  decision.evidence.map((item) => String(item.id)),
+                ),
+              ).has(step.id),
+            ).map((step) => (
+              <li key={step.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <strong>Circular {step.id}</strong>
+                  <p className="text-sm text-muted">
+                    {formatDate(step.date)} · {step.label}
+                  </p>
+                </div>
+                {apiMode === 'http' && s3DocumentsEnabled ? (
+                  <SourceDownload id={step.id} />
+                ) : (
+                  <a
+                    href={SOURCE_URLS[step.id]}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-lg border border-primary px-3.5 py-2 text-sm font-extrabold text-primary-text"
+                  >
+                    Open official PDF
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="panel mt-5 overflow-hidden">
+          <div className="border-b border-line px-5 py-4">
+            <h2 className="font-extrabold">Instruction for every class</h2>
+            <p className="mt-1 text-sm text-muted">Effective from {formatDate(board.asOf)}.</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="bg-surface-2 text-muted">
+                <tr>
+                  <th className="px-5 py-3">Class</th>
+                  <th className="px-5 py-3">Instruction</th>
+                  <th className="px-5 py-3">Reason</th>
+                  <th className="px-5 py-3">Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                {board.decisions.map((decision) => {
+                  const meta = modeMeta(decision.mode);
+                  return (
+                    <tr key={decision.grade} className="border-t border-line align-top">
+                      <td className="px-5 py-3 font-extrabold">{classLabel(decision.grade)}</td>
+                      <td className="px-5 py-3">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${meta.soft}`}
+                        >
+                          {meta.shortLabel}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 text-muted">{decision.reason}</td>
+                      <td className="px-5 py-3">
+                        <EvidenceChain evidence={decision.evidence} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    );
 
   return (
     <section>
-      <div className="hero-panel rise-in">
-        <div className="hero-content grid gap-8 px-6 py-8 sm:px-9 sm:py-10 lg:grid-cols-[1fr_320px] lg:items-end">
-          <div>
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold tracking-wide text-[#ffe1a8]">
-              <span className="status-dot h-2 w-2 rounded-full bg-accent" />
-              PUBLISHED ADVISORY · REVISION {board.revision}
-            </p>
-            <h1 className="mt-5 max-w-2xl font-display text-4xl leading-[1.03] font-bold tracking-tight sm:text-5xl lg:text-6xl">
-              Does my child go to school?
-            </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-[#d8eee5] sm:text-lg">
-              One clear answer for every child, with the official circular behind it. No forwards,
-              no guessing, and no instruction without evidence.
-            </p>
-          </div>
-
-          <aside className="rounded-3xl bg-surface p-5 text-ink shadow-xl">
-            <p className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-muted">
-              <CalendarDays className="h-4 w-4 text-primary-text" aria-hidden="true" />
-              EFFECTIVE FROM
-            </p>
-            <p className="mt-2 font-display text-3xl font-bold">{formatDate(board.asOf)}</p>
-            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-2xl bg-surface-2 px-2 py-3">
-                <strong className="block text-xl">{children.length}</strong>
-                <span className="text-[11px] font-bold text-muted">CHILDREN</span>
-              </div>
-              <div className="rounded-2xl bg-surface-2 px-2 py-3">
-                <strong className="block text-xl">{changedCount}</strong>
-                <span className="text-[11px] font-bold text-muted">CHANGED</span>
-              </div>
-              <div className="rounded-2xl bg-surface-2 px-2 py-3">
-                <strong className="block text-xl">{reviewCount}</strong>
-                <span className="text-[11px] font-bold text-muted">REVIEW</span>
-              </div>
-            </div>
-            <p className="mt-4 flex items-start gap-2 text-sm leading-relaxed text-muted">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-leaf" aria-hidden="true" />
-              Only published information appears here. Drafts stay in Admin until approved.
-            </p>
-          </aside>
+      <PageHeader
+        eyebrow="FAMILY OVERVIEW"
+        title="Does my child go to school?"
+        description="The latest published instruction for every child, with the official circular behind it."
+        action={
+          <Link
+            to="/family/children"
+            className="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2.5 text-sm font-extrabold text-primary-text"
+          >
+            <Pencil className="h-4 w-4" /> Manage children
+          </Link>
+        }
+      />
+      <div className="mt-6 grid gap-4 md:grid-cols-4">
+        <div className="panel p-5">
+          <p className="flex items-center gap-2 text-xs font-extrabold text-muted">
+            <CalendarDays className="h-4 w-4" /> EFFECTIVE FROM
+          </p>
+          <p className="mt-2 text-xl font-extrabold">{formatDate(board.asOf)}</p>
+        </div>
+        <div className="panel p-5">
+          <p className="text-xs font-extrabold text-muted">CHILDREN</p>
+          <p className="mt-2 text-xl font-extrabold">{children.length}</p>
+        </div>
+        <div className="panel p-5">
+          <p className="text-xs font-extrabold text-muted">CHANGED</p>
+          <p className="mt-2 text-xl font-extrabold">{changedCount}</p>
+        </div>
+        <div className="panel p-5">
+          <p className="text-xs font-extrabold text-muted">NEEDS SCHOOL CONFIRMATION</p>
+          <p className="mt-2 text-xl font-extrabold">{reviewCount}</p>
         </div>
       </div>
-
-      <div className="panel mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
-        {summaries.map(({ child, decision }) => {
-          const meta = modeMeta(decision?.mode);
-          return (
-            <span key={child.id} className="inline-flex items-center gap-2 text-sm">
-              <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} aria-hidden="true" />
-              <strong>
-                {child.name.trim() || child.label} · {classLabel(child.grade)}:
-              </strong>
-              <span className="font-semibold text-muted">{meta.shortLabel}</span>
-            </span>
-          );
-        })}
-        {modesDiffer && (
-          <span className="text-sm text-muted">
-            Different instructions because the circulars treat these classes differently.
-          </span>
-        )}
+      <div className="mt-5 flex items-start gap-3 rounded-xl border border-line bg-surface px-5 py-4 text-sm">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-leaf" />
+        <p>
+          <strong>Published information only.</strong>{' '}
+          <span className="text-muted">Unpublished drafts are never shown to families.</span>
+        </p>
       </div>
-
       {problem && (
-        <p role="alert" className="mt-4 text-rust">
+        <p role="alert" className="mt-4 font-bold text-rust">
           {problem}
         </p>
       )}
-      {account && dirty && (
-        <p role="status" className="mt-4 font-bold text-primary-text">
-          Unsaved changes. Save profiles before signing out.
-        </p>
-      )}
-      <fieldset disabled={saving}>
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="font-display text-3xl font-bold tracking-tight">Your children</h2>
-            <p className="mt-1 text-muted">
-              {account
-                ? version === 0
-                  ? 'Edit these example profiles and save them to your account.'
-                  : 'Profiles are private to your account.'
-                : 'Fictional example profiles.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {account && (
-              <button
-                type="button"
-                className="rounded-xl bg-primary px-4 py-2 font-bold text-white disabled:opacity-60"
-                disabled={saving || (!dirty && version > 0)}
-                onClick={save}
-              >
-                {saving ? 'Saving...' : dirty || !version ? 'Save profiles' : 'Profiles saved'}
-              </button>
-            )}
-            {!children.some((child) => child.grade === 10) && children.length < MAX_CHILDREN && (
-              <button
-                type="button"
-                onClick={() => addChild(10)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-surface px-3.5 py-2.5 text-sm font-extrabold text-primary-text transition-colors hover:bg-leaf-soft"
-              >
-                Inspect Class X
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
-            {children.length < MAX_CHILDREN && (
-              <button
-                type="button"
-                onClick={() => addChild(1)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2.5 text-sm font-extrabold text-white transition-colors hover:bg-primary-strong"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Add a child
-              </button>
-            )}
-          </div>
+      <div className="mt-6 flex items-end justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-extrabold">Your children</h2>
+          <p className="mt-1 text-sm text-muted">Details are locked. Manage them from Children.</p>
         </div>
-
-        <div className="mt-5 grid gap-5 md:grid-cols-2">
-          {children.map((child) => (
-            <ChildCard
-              key={child.id}
-              child={child}
-              decision={decisionsByGrade.get(child.grade)}
-              asOf={board.asOf}
-              previousMode={previousModes[child.grade]}
-              onGradeChange={changeGrade}
-              onNameChange={changeName}
-              onRemove={removeChild}
-              canRemove={children.length > 1}
-            />
-          ))}
-        </div>
-
-        {!children.some((child) => child.grade === 10) && (
-          <button
-            type="button"
-            onClick={() => children.length < MAX_CHILDREN && addChild(10)}
-            disabled={children.length >= MAX_CHILDREN}
-            className="panel mt-5 flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rust-soft text-rust">
-              <CircleHelp className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="flex-1">
-              <strong className="block">Have a Class X student?</strong>
-              <span className="text-sm text-muted">
-                Inspect the grade the early circulars leave unresolved. BellProof says “check with
-                the school” instead of inventing an answer.
-              </span>
-            </span>
-            <ArrowRight className="h-5 w-5 shrink-0 text-primary-text" aria-hidden="true" />
-          </button>
-        )}
-      </fieldset>
+        <Link to="/family/sources" className="text-sm font-extrabold text-primary-text">
+          View official sources
+        </Link>
+      </div>
+      <div className="mt-4 grid gap-5 md:grid-cols-2">
+        {summaries.map(({ child, decision }) => (
+          <ChildCard
+            key={child.id}
+            child={child}
+            decision={decision}
+            asOf={board.asOf}
+            previousMode={previousModes[child.grade]}
+          />
+        ))}
+      </div>
+      {editor}
     </section>
   );
 }

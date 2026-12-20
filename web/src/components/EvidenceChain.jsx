@@ -7,7 +7,7 @@ import { SOURCE_URLS } from '../lib/modes.js';
 const linkClass =
   'mt-2 inline-flex items-center gap-1 text-sm font-extrabold text-primary-text underline decoration-2 underline-offset-3 hover:text-accent';
 
-function SourceDownload({ id }) {
+export function SourceDownload({ id }) {
   const [busy, setBusy] = useState(false);
   async function download() {
     setBusy(true);
