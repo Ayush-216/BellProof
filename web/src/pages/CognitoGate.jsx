@@ -3,7 +3,12 @@ import { useLocation } from 'react-router-dom';
 import AuthEntry from './AuthEntry.jsx';
 import { SiteLayout } from './PublicSite.jsx';
 import { api } from '../api/client.js';
-import { endCognitoSession, readCognitoUser, startCognitoLogin } from '../api/cognito.js';
+import {
+  endCognitoSession,
+  readCognitoUser,
+  signInWithPassword,
+  startCognitoLogin,
+} from '../api/cognito.js';
 
 export default function CognitoGate({ children, guestPage }) {
   const { pathname } = useLocation();
@@ -41,13 +46,42 @@ export default function CognitoGate({ children, guestPage }) {
       window.removeEventListener('bellproof:expired', expired);
     };
   }, []);
-  async function signIn() {
+  async function openHosted({ recover = false } = {}) {
     setBusy(true);
     setError('');
     try {
-      await startCognitoLogin({ register: mode === 'signup' });
+      await startCognitoLogin({ register: mode === 'signup', recover });
     } catch {
-      setError('Could not start AWS sign-in. Try again.');
+      setError('Could not open the AWS page. Try again.');
+      setBusy(false);
+    }
+  }
+  async function signIn(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    setBusy(true);
+    setError('');
+    try {
+      await signInWithPassword(fields.get('email'), fields.get('password'));
+      setAccount(await api.session());
+    } catch (failure) {
+      switch (failure.name) {
+        case 'NotAuthorizedException':
+        case 'UserNotFoundException':
+          setError('The email or password is incorrect.');
+          break;
+        case 'UserNotConfirmedException':
+          setError('Confirm your email first. Use AWS sign-in if you need another code.');
+          break;
+        case 'PasswordResetRequiredException':
+          setError('Reset your password to continue.');
+          break;
+        default:
+          setError('Could not sign in here. Try again or use AWS sign-in.');
+      }
+    } finally {
+      form.reset();
       setBusy(false);
     }
   }
@@ -61,7 +95,14 @@ export default function CognitoGate({ children, guestPage }) {
   if (guestPage) return guestPage;
   return (
     <SiteLayout>
-      <AuthEntry mode={mode} busy={busy} error={error} onContinue={signIn} />
+      <AuthEntry
+        key={mode}
+        mode={mode}
+        busy={busy}
+        error={error}
+        onSignIn={signIn}
+        onHosted={openHosted}
+      />
     </SiteLayout>
   );
 }

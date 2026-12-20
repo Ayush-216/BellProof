@@ -102,7 +102,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
   BoardRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -111,7 +111,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
   ReadFamilyRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -120,7 +120,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
   WriteFamilyRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -129,7 +129,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
   HistoryRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -138,7 +138,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
   PreviewRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -147,7 +147,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
   PublishRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -156,7 +156,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
   ResetRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -165,7 +165,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
   UploadRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -174,7 +174,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
   SourceRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -183,7 +183,7 @@ Resources:
       Target: !Sub 'integrations/${LambdaIntegration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref CognitoAuthorizer
-      AuthorizationScopes: [openid]
+      AuthorizationScopes: [openid, aws.cognito.signin.user.admin]
 Outputs:
   ApiId:
     Value: !Ref HttpApi

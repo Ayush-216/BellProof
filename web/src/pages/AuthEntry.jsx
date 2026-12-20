@@ -1,11 +1,12 @@
-import { ArrowRight, FileCheck2, LockKeyhole, ShieldCheck, Users } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Eye, EyeOff, FileCheck2, LockKeyhole, ShieldCheck, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const modes = {
   parent: {
     title: 'Parent sign-in',
     description: 'Open your family dashboard and see the published instruction for each child.',
-    button: 'Continue to parent sign-in',
+    button: 'Sign in',
     icon: Users,
     destination: '/sign-up',
     link: 'Create a parent account',
@@ -13,7 +14,7 @@ const modes = {
   admin: {
     title: 'Administrator sign-in',
     description: 'Review official circulars, check changes by class, and publish advisories.',
-    button: 'Continue to administrator sign-in',
+    button: 'Sign in',
     icon: ShieldCheck,
     destination: '/sign-in',
     link: 'Go to parent sign-in',
@@ -28,7 +29,8 @@ const modes = {
   },
 };
 
-export default function AuthEntry({ mode, onContinue, busy, error }) {
+export default function AuthEntry({ mode, onSignIn, onHosted, busy, error }) {
+  const [visible, setVisible] = useState(false);
   const { title, description, button, icon: Icon, destination, link } = modes[mode];
   return (
     <div className="rise-in mx-auto grid max-w-5xl overflow-hidden px-5 py-8 sm:px-8 sm:py-14 md:grid-cols-2">
@@ -59,15 +61,84 @@ export default function AuthEntry({ mode, onContinue, busy, error }) {
             {error}
           </p>
         )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onContinue}
-          className="mt-6 flex w-full items-center justify-between gap-3 rounded-xl bg-primary px-4 py-3 text-left font-bold text-white transition-colors hover:bg-primary-deep disabled:cursor-wait disabled:opacity-65"
-        >
-          {busy ? 'Opening secure sign-in...' : button}
-          <ArrowRight size={17} aria-hidden="true" />
-        </button>
+        {mode === 'signup' ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onHosted()}
+            className="mt-6 flex w-full items-center justify-between rounded-xl bg-primary px-4 py-3 font-bold text-white transition-colors hover:bg-primary-strong disabled:opacity-65"
+          >
+            {busy ? 'Opening registration...' : button}
+            <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        ) : (
+          <form className="mt-6 space-y-4" onSubmit={onSignIn}>
+            <label className="block text-sm font-bold">
+              Email
+              <input
+                type="email"
+                name="email"
+                autoComplete="username"
+                required
+                className="mt-2 block w-full rounded-xl border border-line bg-surface-2 px-4 py-3 font-normal outline-none focus:ring-2 focus:ring-primary"
+              />
+            </label>
+            <div>
+              <label htmlFor="bellproof-password" className="text-sm font-bold">
+                Password
+              </label>
+              <div className="relative mt-2">
+                <input
+                  id="bellproof-password"
+                  type={visible ? 'text' : 'password'}
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                  className="block w-full rounded-xl border border-line bg-surface-2 px-4 py-3 pr-12 outline-none focus:ring-2 focus:ring-primary"
+                />
+                <button
+                  type="button"
+                  aria-label={visible ? 'Hide password' : 'Show password'}
+                  aria-pressed={visible}
+                  onClick={() => setVisible(!visible)}
+                  className="absolute inset-y-0 right-0 grid w-12 place-items-center text-muted hover:text-primary-text"
+                >
+                  {visible ? (
+                    <EyeOff size={19} aria-hidden="true" />
+                  ) : (
+                    <Eye size={19} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="flex w-full items-center justify-between rounded-xl bg-primary px-4 py-3 font-bold text-white transition-colors hover:bg-primary-strong disabled:opacity-65"
+            >
+              {busy ? 'Signing in...' : button}
+              <ArrowRight size={17} aria-hidden="true" />
+            </button>
+            <div className="flex flex-wrap justify-between gap-3 text-sm">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onHosted({ recover: true })}
+                className="font-semibold text-primary-text underline"
+              >
+                Forgot password?
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onHosted()}
+                className="font-semibold text-muted underline"
+              >
+                Use AWS sign-in
+              </button>
+            </div>
+          </form>
+        )}
         <p className="mt-3 flex items-center gap-2 text-sm text-muted">
           <LockKeyhole size={14} aria-hidden="true" /> Secured by AWS Cognito
         </p>

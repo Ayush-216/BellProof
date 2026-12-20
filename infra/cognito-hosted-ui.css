@@ -1,0 +1,57 @@
+.background-customizable {
+  background-color: #eef2f1;
+}
+
+.banner-customizable {
+  background-color: #063f3a;
+  padding: 18px 0;
+}
+
+.label-customizable {
+  color: #17211c;
+  font-weight: 700;
+}
+
+.textDescription-customizable {
+  color: #17211c;
+  font-size: 17px;
+}
+
+.inputField-customizable {
+  height: 44px;
+  color: #17211c;
+  background-color: #f3f6f5;
+  border: 1px solid #7d9288;
+  border-radius: 6px;
+}
+
+.inputField-customizable:focus {
+  border-color: #06685a;
+  outline: 2px solid #06685a;
+}
+
+.submitButton-customizable {
+  height: 44px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #06685a;
+}
+
+.submitButton-customizable:hover {
+  color: #ffffff;
+  background-color: #06473f;
+}
+
+.errorMessage-customizable {
+  color: #a51f16;
+  background: #ffe0d8;
+  border: 1px solid #a51f16;
+}
+
+.passwordCheck-valid-customizable {
+  color: #0f6b43;
+}
+
+.passwordCheck-notValid-customizable {
+  color: #a51f16;
+}

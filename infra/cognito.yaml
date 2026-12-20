@@ -53,7 +53,7 @@ Resources:
       AllowedOAuthScopes: [openid, email]
       CallbackURLs: [!Ref CallbackUrl]
       LogoutURLs: [!Ref LogoutUrl]
-      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       AccessTokenValidity: 5
       IdTokenValidity: 5
       RefreshTokenValidity: 60
