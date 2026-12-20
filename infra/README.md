@@ -1,6 +1,6 @@
 # BellProof Cognito candidate
 
-The local app uses SQLite accounts by default. Set the cloud auth variables below to test the Cognito user pool with the local replay. The public API Gateway deployment is documented below. Amplify hosting is a later step. Use fictional identities for the replay.
+The local app uses SQLite accounts by default. Set the cloud auth variables below to test the Cognito user pool with the local replay. The public API Gateway deployment is documented below. Amplify hosts the cloud frontend. Use fictional identities for the replay.
 
 ## Deploy the candidate pool
 
@@ -136,3 +136,21 @@ For teardown, delete that CLI-created stage before deleting the API stack.
 The API stack outputs `ApiUrl`. Set `VITE_API_BASE_URL` to `ApiUrl/api` for frontend smoke tests. Keep Cognito and S3 browser settings enabled as described above. API Gateway serves CORS preflight, exposes `GET /api/health`, and requires a Cognito access token with the openid scope on application routes. The API validates access tokens again and applies Cedar to the verified role. Native Cognito console accounts and IAM developer identities are separate.
 
 Lambda writes route, request ID, and status to `/aws/lambda/bellproof-api-candidate` with seven-day retention. Test health, invalid tokens, parent board and family reads, denied admin actions, signed evidence links, and an admin preview. Use fictional accounts and keep the candidate board unchanged during the smoke test.
+
+## Amplify Hosting candidate
+
+Use an Amplify Hosting WEB app with a manual deployment branch. Add HTTP 200 rewrites for /auth/callback, /family, and /admin to /index.html. Set the Cognito CallbackUrl to the Amplify origin plus /auth/callback and LogoutUrl to the origin plus a trailing slash. Set BrowserOrigin to the exact HTTPS origin in the S3 and API stacks.
+
+Build from the repository root with the public configuration below. Use the auth and API CloudFormation outputs for the values in angle brackets.
+
+```env
+VITE_API_MODE=http
+VITE_API_BASE_URL=<ApiUrl>/api
+VITE_AUTH_MODE=cognito
+VITE_COGNITO_ISSUER=<Issuer>
+VITE_COGNITO_DOMAIN=<HostedDomainUrl>
+VITE_COGNITO_CLIENT_ID=<ClientId>
+VITE_PDF_MODE=s3
+```
+
+Run npm run build and package the contents of web/dist with index.html at the ZIP root and forward slashes in asset paths. Upload the archive to the Amplify branch and verify that the hosted HTML and JavaScript assets load. Sign in as a fictional parent and administrator in separate browser sessions. Check profile persistence, the parent access boundary, an approved PDF upload and preview, and a signed evidence download. Run publish and reset checks on an isolated replay to keep the demo board available for recording.
