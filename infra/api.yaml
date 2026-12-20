@@ -64,7 +64,7 @@ Resources:
     Type: AWS::ApiGatewayV2::Authorizer
     Properties:
       ApiId: !Ref HttpApi
-      Name: BellProof Cognito
+      Name: BellProof-Cognito
       AuthorizerType: JWT
       IdentitySource: ['$request.header.Authorization']
       JwtConfiguration:
@@ -87,12 +87,6 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceAccount: !Ref AWS::AccountId
       SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/api/*'
-  DefaultStage:
-    Type: AWS::ApiGatewayV2::Stage
-    Properties:
-      ApiId: !Ref HttpApi
-      StageName: '$default'
-      AutoDeploy: true
   HealthRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
@@ -191,6 +185,8 @@ Resources:
       AuthorizerId: !Ref CognitoAuthorizer
       AuthorizationScopes: [openid]
 Outputs:
+  ApiId:
+    Value: !Ref HttpApi
   ApiUrl:
     Value: !GetAtt HttpApi.ApiEndpoint
   FunctionName:

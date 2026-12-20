@@ -1,3 +1,4 @@
+import { openStore } from './database/store.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from './app.js';
@@ -59,4 +60,36 @@ test('Lambda accepts API Gateway v2 requests and retains verified Cedar permissi
   );
   assert.equal(deny.statusCode, 403);
   assert.equal(builds, 1);
+});
+
+test('Lambda decodes authorized v2 JSON on the normal preview route and enforces the body limit', async (t) => {
+  const store = openStore(':memory:');
+  t.after(store.close);
+  const handler = createLambdaHandler(async () =>
+    createApp({
+      store,
+      identity: (_req, res, next) => {
+        res.locals.user = { role: 'admin', username: 'fixture-admin', subject: 'fixture-admin' };
+        next();
+      },
+    }),
+  );
+  const headers = { 'content-type': 'application/json' };
+  const event = request('/api/preview', 'POST', { sampleId: '1056' }, headers);
+  const base64 = {
+    ...event,
+    isBase64Encoded: true,
+    body: Buffer.from(event.body).toString('base64'),
+  };
+  const response = await handler(base64, { awsRequestId: 'adapter-body-test' });
+  assert.equal(response.statusCode, 200);
+  assert.equal(JSON.parse(response.body).document.id, '1056');
+  const invalid = await handler({ ...event, body: '{' }, { awsRequestId: 'adapter-body-test' });
+  assert.equal(invalid.statusCode, 400);
+  const oversized = await handler(
+    { ...event, body: 'x'.repeat(8193) },
+    { awsRequestId: 'adapter-body-test' },
+  );
+  assert.equal(oversized.statusCode, 413);
+  assert.equal(store.readBoard().revision, 1);
 });

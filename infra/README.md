@@ -124,6 +124,15 @@ Upload the ZIP to the existing private document bucket using a key of `deploymen
 | DynamoTableName | BellProofCandidate by default |
 | BrowserOrigin | http://localhost:5173 for local smoke tests, then the exact Amplify HTTPS origin |
 
+After the stack reaches CREATE_COMPLETE, create the untagged default stage using the ApiId output. The scoped candidate permissions allow stage creation without adding API Gateway tagging access.
+
+```bash
+aws apigatewayv2 create-stage --profile bellproof-deploy --region us-east-1 \
+  --api-id YOUR_API_ID --stage-name '$default' --auto-deploy
+```
+
+For teardown, delete that CLI-created stage before deleting the API stack.
+
 The API stack outputs `ApiUrl`. Set `VITE_API_BASE_URL` to `ApiUrl/api` for frontend smoke tests. Keep Cognito and S3 browser settings enabled as described above. API Gateway serves CORS preflight, exposes `GET /api/health`, and requires a Cognito access token with the openid scope on application routes. The API validates access tokens again and applies Cedar to the verified role. Native Cognito console accounts and IAM developer identities are separate.
 
 Lambda writes route, request ID, and status to `/aws/lambda/bellproof-api-candidate` with seven-day retention. Test health, invalid tokens, parent board and family reads, denied admin actions, signed evidence links, and an admin preview. Use fictional accounts and keep the candidate board unchanged during the smoke test.

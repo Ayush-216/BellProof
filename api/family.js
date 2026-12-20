@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { parseJsonBody } from './jsonBody.js';
 
 const schema = z.strictObject({
   version: z.number().int().nonnegative(),
@@ -30,7 +31,7 @@ export function createFamilyRoutes(profiles, resolveOwner) {
     next();
   });
   router.get('/', async (_req, res) => res.json(await profiles.read(res.locals.familyOwner)));
-  router.put('/', express.json({ limit: '8kb', inflate: false }), async (req, res) => {
+  router.put('/', parseJsonBody, async (req, res) => {
     const parsed = schema.safeParse(req.body);
     if (!parsed.success)
       return res
@@ -38,12 +39,10 @@ export function createFamilyRoutes(profiles, resolveOwner) {
         .json({ code: 'INVALID_PROFILE', message: 'Enter a name and grade for each child.' });
     const saved = await profiles.write(res.locals.familyOwner, parsed.data);
     if (!saved)
-      return res
-        .status(409)
-        .json({
-          code: 'CONFLICT',
-          message: 'Another tab saved changes. Reload before editing again.',
-        });
+      return res.status(409).json({
+        code: 'CONFLICT',
+        message: 'Another tab saved changes. Reload before editing again.',
+      });
     res.json(saved);
   });
   return router;

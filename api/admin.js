@@ -5,6 +5,7 @@ import { directiveIds } from './ai/directives.js'
 import { createPreview } from './preview.js'
 import { StoreError } from './database/replay.js'
 import { DocumentAccessError } from './documents/s3.js'
+import { parseJsonBody as json } from './jsonBody.js'
 
 const sample = z.strictObject({ sampleId: z.enum(directiveIds) })
 const uploaded=z.strictObject({uploadId:z.uuid()})
@@ -14,7 +15,6 @@ const uploadGrant = z.strictObject({
 })
 const publication = z.strictObject({ draftId: z.uuid(), baseRevision: z.int().positive() })
 const resetBody = z.strictObject({})
-const json = express.json({ limit: '8kb', inflate: false })
 const multipart = express.raw({
   type: 'multipart/form-data', limit: maxPdfBytes + 64 * 1024, inflate: false
 })

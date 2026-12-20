@@ -102,6 +102,13 @@ try {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
+  // Only the Node.js Cedar binding is used by the server-side policy adapter.
+  for (const variant of ['esm', 'web']) {
+    await rename(
+      join(stage, 'node_modules', '@cedar-policy', 'cedar-wasm', variant),
+      join(stage, 'local-only-cedar-' + variant),
+    );
+  }
   const check = spawnSync(
     process.execPath,
     [

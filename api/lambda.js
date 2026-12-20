@@ -1,5 +1,6 @@
 import serverlessExpress from '@codegenie/serverless-express';
 import { createRuntime } from './runtime.js';
+import { withGatewayEvent } from './jsonBody.js';
 
 async function buildCloudApp() {
   const { app } = await createRuntime({
@@ -22,7 +23,8 @@ export function createLambdaHandler(buildApp = buildCloudApp) {
           adapter = undefined;
           throw error;
         });
-      const response = await (await adapter)(event, context);
+      const invoke = await adapter;
+      const response = await withGatewayEvent(event, () => invoke(event, context));
       console.log(
         JSON.stringify({
           event: 'http_request',
