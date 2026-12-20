@@ -37,7 +37,7 @@ it('previews samples and multipart uploads with the extended timeout and display
   render(<Verification report={draft.report} />);
   await userEvent.click(screen.getByText(/verified for review/i));
   expect(screen.getByText('Extracted passage')).toBeVisible();
-  expect(screen.getByText(/supplied separately/)).toBeVisible();
+  expect(screen.getByText(/verified separately/)).toBeVisible();
 });
 it('rejects a mismatched report and preserves 422 findings', async () => {
   http.post.mockResolvedValueOnce({

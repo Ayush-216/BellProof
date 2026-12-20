@@ -90,7 +90,7 @@ export function validateHistory(events) {
         !['seed', 'publish', 'reset'].includes(event.action) ||
         !/^\d+$/.test(String(event.circularId)) ||
         typeof event.createdAt !== 'string' ||
-        !Number.isFinite(Date.parse(event.createdAt.replace(' ', 'T') + 'Z')),
+        !Number.isFinite(Date.parse(/Z$|[+-]\d\d:\d\d$/.test(event.createdAt) ? event.createdAt : event.createdAt.replace(' ', 'T') + 'Z')),
     )
   )
     invalid('Invalid publication history.');

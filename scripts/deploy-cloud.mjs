@@ -23,7 +23,9 @@ const monthlyBudget = args['monthly-budget'] ?? process.env.BELLPROOF_MONTHLY_BU
 const enableExternal = args['enable-external-extraction'] === true ? 'true' : 'false';
 
 console.log(`BellProof Step 6 candidate: ${options.candidate}`);
-console.log(`Stack: ${options.stackName}; region: ${options.region}; profile: ${options.profile}`);
+console.log(
+  `Stack: ${options.stackName}; region: ${options.region}; profile: ${options.profile ?? 'ambient'}`,
+);
 console.log(requireCommand('aws'));
 console.log(requireCommand('sam'));
 

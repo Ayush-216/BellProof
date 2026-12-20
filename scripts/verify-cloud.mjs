@@ -15,7 +15,7 @@ import {
   CloudWatchLogsClient,
   FilterLogEventsCommand,
 } from '@aws-sdk/client-cloudwatch-logs';
-import { cloudOptions, parseArgs, root } from './cloud-common.mjs';
+import { awsRequestHandler, cloudOptions, parseArgs, root } from './cloud-common.mjs';
 
 const args = parseArgs();
 const options = cloudOptions(args);
@@ -27,8 +27,8 @@ if (!outputs?.ApiEndpoint || !outputs?.AmplifyUrl) {
 process.env.AWS_REGION = options.region;
 if (options.profile) process.env.AWS_PROFILE = options.profile;
 
-const cognito = new CognitoIdentityProviderClient({ region: options.region });
-const logs = new CloudWatchLogsClient({ region: options.region });
+const cognito = new CognitoIdentityProviderClient({ region: options.region, requestHandler: awsRequestHandler() });
+const logs = new CloudWatchLogsClient({ region: options.region, requestHandler: awsRequestHandler() });
 const suffix = `${Date.now()}-${randomBytes(3).toString('hex')}`;
 const password = `BellProof-${randomBytes(18).toString('base64url')}-1a`;
 const users = {
@@ -207,7 +207,8 @@ try {
 
   await check('3. Anonymous, invalid-token and parent admin actions are denied', async () => {
     assert((await api('/board')).status === 401, 'anonymous board was not 401');
-    assert((await api('/board', { token: 'invalid.token.value' })).status === 401, 'invalid token was not 401');
+    const invalid = await api('/board', { token: 'invalid.token.value' });
+    assert([401, 403].includes(invalid.status), `invalid token returned ${invalid.status}`);
     const attempts = [
       ['/preview', 'POST', { sampleId: '1056' }],
       ['/publish', 'POST', { draftId: '00000000-0000-4000-8000-000000000000', baseRevision: baselineRevision }],

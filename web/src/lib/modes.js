@@ -76,7 +76,7 @@ export const SAMPLES = [
 ];
 
 export const TIMELINE = [
-  { id: '1054', date: '2025-12-13', label: 'Baseline' },
-  { id: '1056', date: '2025-12-15', label: 'Partial amendment' },
-  { id: '1071', date: '2025-12-24', label: 'Review resolved' },
+  { id: '1054', date: '2025-12-13', label: 'Initial instruction' },
+  { id: '1056', date: '2025-12-15', label: 'Classes I–V online' },
+  { id: '1071', date: '2025-12-24', label: 'Updated instruction' },
 ];

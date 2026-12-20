@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const configPath = join(root, '.bellproof-cloud.json');
@@ -25,10 +26,16 @@ export function parseArgs(argv = process.argv.slice(2)) {
 
 export function cloudOptions(args = {}) {
   const saved = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {};
+  const requestedProfile =
+    args.profile ?? process.env.AWS_PROFILE ?? saved.profile ?? 'bellproof';
+  const profile = ['none', 'ambient', ''].includes(requestedProfile)
+    ? null
+    : requestedProfile;
+  if (!profile) delete process.env.AWS_PROFILE;
   return {
     candidate: args.candidate ?? process.env.BELLPROOF_CANDIDATE ?? saved.candidate ?? 'sourabh',
     region: args.region ?? process.env.AWS_REGION ?? saved.region ?? 'us-east-1',
-    profile: args.profile ?? process.env.AWS_PROFILE ?? saved.profile ?? 'bellproof',
+    profile,
     stackName:
       args.stack ??
       process.env.BELLPROOF_STACK ??
@@ -170,4 +177,14 @@ export function execNodeScript(script, args = [], env = process.env) {
     env,
     stdio: 'inherit',
   });
+}
+
+
+export function awsRequestHandler() {
+  const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
+  if (!proxy) return undefined;
+  const require = createRequire(import.meta.url);
+  const { HttpsProxyAgent } = require('https-proxy-agent');
+  const { NodeHttpHandler } = require('@smithy/node-http-handler');
+  return new NodeHttpHandler({ httpsAgent: new HttpsProxyAgent(proxy) });
 }

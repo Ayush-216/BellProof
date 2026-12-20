@@ -63,7 +63,7 @@ export const mockApi = {
     }
     const fixture = MOCK_PREVIEWS[sampleId];
     if (!fixture) {
-      throw new ApiError(400, 'INVALID_SAMPLE', 'Choose one of the supplied sample circulars.');
+      throw new ApiError(400, 'INVALID_SAMPLE', 'Choose an available circular.');
     }
     const state = readState();
     if (MOCK_ORDER.indexOf(sampleId) <= MOCK_ORDER.indexOf(state.stage)) {

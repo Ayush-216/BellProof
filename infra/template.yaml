@@ -283,6 +283,7 @@ Resources:
           CognitoAccessToken:
             FunctionArn: !GetAtt AuthorizerFunction.Arn
             FunctionPayloadType: REQUEST
+            AuthorizerPayloadFormatVersion: '2.0'
             EnableSimpleResponses: true
             EnableFunctionDefaultPermissions: true
             Identity:
@@ -389,6 +390,18 @@ Resources:
         - Name: VITE_COGNITO_CLIENT_ID
           Value: !Ref UserPoolClient
       CustomRules:
+        - Source: /family
+          Target: /index.html
+          Status: '200'
+        - Source: /admin
+          Target: /index.html
+          Status: '200'
+        - Source: /family/<*>
+          Target: /index.html
+          Status: '200'
+        - Source: /admin/<*>
+          Target: /index.html
+          Status: '200'
         - Source: /<*>
           Target: /index.html
           Status: '404-200'

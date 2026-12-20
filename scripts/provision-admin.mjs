@@ -5,7 +5,7 @@ import {
   AdminSetUserPasswordCommand,
   CognitoIdentityProviderClient,
 } from '@aws-sdk/client-cognito-identity-provider';
-import { cloudOptions, parseArgs, stackOutputs } from './cloud-common.mjs';
+import { awsRequestHandler, cloudOptions, parseArgs, stackOutputs } from './cloud-common.mjs';
 
 const args = parseArgs();
 const options = cloudOptions(args);
@@ -22,7 +22,7 @@ const outputs = stackOutputs(options);
 const userPoolId = outputs.UserPoolId;
 process.env.AWS_REGION = options.region;
 if (options.profile) process.env.AWS_PROFILE = options.profile;
-const client = new CognitoIdentityProviderClient({ region: options.region });
+const client = new CognitoIdentityProviderClient({ region: options.region, requestHandler: awsRequestHandler() });
 
 try {
   await client.send(

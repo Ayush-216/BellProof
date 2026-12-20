@@ -110,7 +110,7 @@ function GradeStrip({ draft, currentModes }) {
   );
 }
 
-export default function AdminPage() {
+export default function AdminPage({ view = 'review' }) {
   const { board, loading, loadError, refresh, applyBoard, history } = useOutletContext();
   const [draft, setDraft] = useState(null);
   const [lastInput, setLastInput] = useState(null);
@@ -161,7 +161,7 @@ export default function AdminPage() {
       applyBoard(published);
       setDraft(null);
       setLastInput(null);
-      toast.success(`Published revision ${published.revision}. Parents now see this advisory.`);
+      toast.success('Advisory published. Parents now see the update.');
     } catch (publishError) {
       setError(publishError);
       if (publishError.code === 'STALE_DRAFT') setStale(true);
@@ -185,7 +185,7 @@ export default function AdminPage() {
       setLastInput(null);
       setStale(false);
       setConfirmReset(false);
-      toast.success(`Reset to the 13 December baseline as revision ${restored.revision}.`);
+      toast.success('Earlier advisory restored.');
     } catch (resetError) {
       setError(resetError);
     } finally {
@@ -222,7 +222,7 @@ export default function AdminPage() {
   if (!board) {
     return (
       <section className="panel mx-auto max-w-2xl p-6 sm:p-8">
-        <h1 className="font-display text-3xl font-bold">The admin view could not be loaded</h1>
+        <h1 className="text-3xl font-extrabold">The admin view could not be loaded</h1>
         <p className="mt-2 leading-relaxed text-muted">
           {loadError?.message ?? 'Something went wrong.'}
         </p>
@@ -240,44 +240,53 @@ export default function AdminPage() {
   const currentModes = new Map(board.decisions.map((d) => [d.grade, d.mode]));
   const methodLabel =
     draft?.document.method === 'bedrock'
-      ? 'Bedrock extraction'
+      ? 'AI-assisted extraction'
       : draft?.document.method === 'gemini'
-        ? 'Gemini extraction'
+        ? 'AI-assisted extraction'
         : draft?.document.method === 'reviewed_fixture'
-          ? 'Reviewed sample'
+          ? 'Verified circular'
           : draft?.document.method;
 
   return (
     <section>
-      <div className="hero-panel rise-in">
+      {view === 'overview' && (<>
+      <div className="border-b border-line pb-5">
+        <p className="text-xs font-extrabold tracking-widest text-primary-text">ADMINISTRATION</p>
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Overview</h1>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">Current published advisory, circular status, and the next administrative action.</p>
+      </div>
+      <div className="hero-panel mt-6">
         <div className="hero-content grid gap-8 px-6 py-8 sm:px-9 sm:py-10 lg:grid-cols-[1fr_360px] lg:items-end">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold tracking-wide text-[#ffe1a8]">
               <span className="status-dot h-2 w-2 rounded-full bg-accent" />
-              ADMIN REVIEW · REVISION {board.revision}
+              ADMINISTRATOR REVIEW
             </p>
             <h1 className="mt-5 max-w-2xl font-display text-4xl leading-[1.03] font-bold tracking-tight sm:text-5xl lg:text-6xl">
               Review evidence. Then publish.
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-[#d8eee5] sm:text-lg">
               A preview never changes the family view. Parents see a new advisory only after a
-              deliberate publish against the current revision.
+              deliberate publish.
             </p>
           </div>
 
           <aside className="rounded-3xl bg-surface p-5 text-ink shadow-xl">
             <p className="text-xs font-extrabold tracking-wide text-muted">CURRENTLY PUBLISHED</p>
-            <p className="mt-2 font-display text-3xl font-bold">{formatDate(board.asOf)}</p>
-            <ol className="mt-4 space-y-2" aria-label="Replay progress">
+            <p className="mt-2 text-3xl font-extrabold">{formatDate(board.asOf)}</p>
+            <ol className="mt-4 space-y-2" aria-label="Circular timeline">
               {TIMELINE.map((step) => {
+                const evidenceIds = new Set(board.decisions.flatMap((decision) => decision.evidence.map((item) => String(item.id))));
                 const state =
-                  step.date < board.asOf
-                    ? 'Published'
-                    : step.date === board.asOf
-                      ? 'Now showing'
-                      : 'Not yet';
+                  step.date === board.asOf
+                    ? 'Now showing'
+                    : evidenceIds.has(step.id)
+                      ? 'Used as evidence'
+                      : step.date < board.asOf
+                        ? 'Not published'
+                        : 'Not yet';
                 const Icon =
-                  state === 'Published' ? Check : state === 'Now showing' ? CircleDot : Clock3;
+                  state === 'Used as evidence' ? Check : state === 'Now showing' ? CircleDot : Clock3;
                 return (
                   <li
                     key={step.id}
@@ -313,6 +322,25 @@ export default function AdminPage() {
         </div>
       </div>
 
+      <div className="panel mt-6 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <div><h2 className="font-extrabold">Published instruction by class</h2><p className="mt-1 text-sm text-muted">Effective from {formatDate(board.asOf)}.</p></div>
+          <a href="/admin/review" className="rounded-lg bg-primary px-4 py-2.5 text-sm font-extrabold text-white">Review next circular</a>
+        </div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm">
+          <thead className="bg-surface-2 text-muted"><tr><th className="px-5 py-3">Class</th><th className="px-5 py-3">Instruction</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3">Source</th></tr></thead>
+          <tbody>{board.decisions.map((decision) => { const meta = modeMeta(decision.mode); return (
+            <tr key={decision.grade} className="border-t border-line align-top"><td className="px-5 py-3 font-extrabold">{classLabel(decision.grade)}</td><td className="px-5 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${meta.soft}`}>{meta.shortLabel}</span></td><td className="px-5 py-3 text-muted">{decision.reason}</td><td className="px-5 py-3 text-muted">{decision.evidence.map((item) => `Circular ${item.id}, page ${item.page}`).join(' → ')}</td></tr>
+          ); })}</tbody>
+        </table></div>
+      </div>
+      </>)}
+      {view === 'review' && (<>
+      <div className="border-b border-line pb-5">
+        <p className="text-xs font-extrabold tracking-widest text-primary-text">ADMINISTRATION</p>
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Review evidence. Then publish.</h1>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">A preview never changes the family view. Parents see a new advisory only after a deliberate publish.</p>
+      </div>
       <Workflow draft={draft} stale={draftStale} />
 
       {error && (
@@ -345,11 +373,11 @@ export default function AdminPage() {
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[0.92fr_1.08fr]">
         <section className="panel p-5 sm:p-6" aria-labelledby="choose-circular">
           <p className="text-xs font-extrabold tracking-wide text-primary-text">STEP 1</p>
-          <h2 id="choose-circular" className="mt-1 font-display text-2xl font-bold">
+          <h2 id="choose-circular" className="mt-1 text-2xl font-extrabold">
             Next official circular
           </h2>
           <p className="mt-1.5 leading-relaxed text-muted">
-            Choose a supplied sample, or upload an exact copy of the official PDF.
+            Select an available circular, or upload the official PDF.
           </p>
 
           <div className="mt-5 space-y-3">
@@ -378,7 +406,7 @@ export default function AdminPage() {
                       {sample.title} · {formatDate(sample.date)}
                     </strong>
                     <span className="mt-0.5 block text-sm leading-relaxed text-muted">
-                      {alreadyPublished ? 'Already published or superseded.' : sample.description}
+                      {alreadyPublished ? (sample.date === board.asOf ? 'Currently published.' : 'Older than the current advisory; cannot be published now.') : sample.description}
                     </span>
                   </span>
                   {busy ? (
@@ -485,7 +513,7 @@ export default function AdminPage() {
             <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-leaf-soft text-primary-text">
               <FileSearch className="h-8 w-8" aria-hidden="true" />
             </span>
-            <h2 className="mt-5 font-display text-3xl font-bold">No draft open</h2>
+            <h2 className="mt-5 text-3xl font-extrabold">No draft open</h2>
             <p className="mt-2 max-w-md leading-relaxed text-muted">
               Preview a circular to see exactly which classes change, which retain their earlier
               instruction, and which still need school confirmation.
@@ -497,8 +525,7 @@ export default function AdminPage() {
             </div>
             {publishedId === '1071' && (
               <p className="mt-6 rounded-2xl bg-leaf-soft px-4 py-3 text-sm font-semibold text-leaf">
-                Replay complete: all twelve classes are resolved as of 24 December. Reset below to
-                record the sequence again.
+                All twelve classes are resolved in the current advisory.
               </p>
             )}
           </section>
@@ -509,12 +536,11 @@ export default function AdminPage() {
                 <p className="text-xs font-extrabold tracking-wide text-primary-text">
                   STEP 2 · REVIEW
                 </p>
-                <h2 className="mt-1 font-display text-3xl font-bold">
+                <h2 className="mt-1 text-3xl font-extrabold">
                   Circular {draft.document.id}
                 </h2>
                 <p className="mt-1 text-sm text-muted">
-                  {formatDate(draft.document.date)} · {methodLabel} · based on revision{' '}
-                  {draft.baseRevision}
+                  {formatDate(draft.document.date)} · {methodLabel} · ready for review
                 </p>
               </div>
               <span
@@ -522,7 +548,7 @@ export default function AdminPage() {
                   draftStale ? 'bg-rust-soft text-rust' : 'bg-ochre-soft text-ochre'
                 }`}
               >
-                {draftStale ? 'STALE — DO NOT PUBLISH' : 'UNPUBLISHED DRAFT'}
+                {draftStale ? 'OUTDATED — DO NOT PUBLISH' : 'READY FOR REVIEW'}
               </span>
             </div>
 
@@ -530,19 +556,19 @@ export default function AdminPage() {
               <Verification report={draft.report} />
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-2xl bg-navy-soft px-2 py-4 text-navy">
-                  <strong className="block font-display text-3xl">
+                  <strong className="block text-3xl font-extrabold">
                     {draft.diff.changedGrades.length}
                   </strong>
                   <span className="text-xs font-extrabold">CHANGED</span>
                 </div>
                 <div className="rounded-2xl bg-leaf-soft px-2 py-4 text-leaf">
-                  <strong className="block font-display text-3xl">
+                  <strong className="block text-3xl font-extrabold">
                     {draft.diff.unchangedGrades.length}
                   </strong>
                   <span className="text-xs font-extrabold">RETAINED</span>
                 </div>
                 <div className="rounded-2xl bg-rust-soft px-2 py-4 text-rust">
-                  <strong className="block font-display text-3xl">
+                  <strong className="block text-3xl font-extrabold">
                     {draft.diff.reviewGrades.length}
                   </strong>
                   <span className="text-xs font-extrabold">NEEDS REVIEW</span>
@@ -638,7 +664,7 @@ export default function AdminPage() {
               <p className="mt-3 text-sm leading-relaxed text-muted">
                 {draftStale
                   ? 'A newer advisory is already published. This draft cannot overwrite it.'
-                  : 'Publishing checks the revision again on the server. A stale draft is rejected, never retried automatically.'}
+                  : 'Publishing checks for newer advisories first. An outdated draft cannot overwrite them.'}
               </p>
             </div>
           </section>
@@ -649,7 +675,7 @@ export default function AdminPage() {
         <section className="panel mt-5 overflow-hidden" aria-label="Grade comparison">
           <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-5 sm:px-6">
             <div>
-              <h2 className="font-display text-2xl font-bold">All 12 classes, before and after</h2>
+              <h2 className="text-2xl font-extrabold">All 12 classes, before and after</h2>
               <p className="mt-1 text-sm text-muted">
                 Changed rows are highlighted. Source shows the evidence chain used for each grade.
               </p>
@@ -722,9 +748,17 @@ export default function AdminPage() {
         </section>
       )}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <section className="panel p-5 sm:p-6">
-          <h2 className="font-display text-xl font-bold">Publication history</h2>
+      </>)}
+      {(view === 'history' || view === 'settings') && (
+        <div className="border-b border-line pb-5">
+          <p className="text-xs font-extrabold tracking-widest text-primary-text">ADMINISTRATION</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">{view === 'history' ? 'Publication history' : 'Settings'}</h1>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">{view === 'history' ? 'Audit record of published and restored advisories.' : 'Administrative controls for the published advisory.'}</p>
+        </div>
+      )}
+      <div className="mt-6 grid gap-5">
+        {view === 'history' && (<section className="panel p-5 sm:p-6">
+          <h2 className="text-xl font-extrabold">Publication history</h2>
           {apiMode === 'http' ? (
             <ServerHistory key={board.revision} />
           ) : (
@@ -757,18 +791,16 @@ export default function AdminPage() {
             </>
           )}
           <p className="mt-4 text-sm text-muted">
-            To check the published advisory, sign in as a parent in a separate browser profile.
+            Parents see only the published advisory.
           </p>
-        </section>
-
-        <section className="panel p-5 sm:p-6">
-          <h2 className="flex items-center gap-2 font-display text-xl font-bold">
+        </section>)}
+        {view === 'settings' && (<section className="panel p-5 sm:p-6">
+          <h2 className="flex items-center gap-2 text-xl font-extrabold">
             <ShieldAlert className="h-5 w-5 text-accent" aria-hidden="true" />
-            Demo controls
+            Advisory controls
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Reset restores the 13 December baseline and increments the revision, so old drafts stay
-            stale.
+            Restore the 13 December advisory if a publication needs to be withdrawn.
           </p>
           {!confirmReset ? (
             <button
@@ -776,11 +808,11 @@ export default function AdminPage() {
               onClick={() => setConfirmReset(true)}
               className="mt-4 rounded-xl border border-rust px-4 py-2.5 text-sm font-extrabold text-rust transition-colors hover:bg-rust-soft"
             >
-              Reset to baseline…
+              Restore earlier advisory…
             </button>
           ) : (
             <div className="mt-4 rounded-2xl border border-rust bg-rust-soft px-4 py-4">
-              <p className="font-extrabold">Reset the published advisory to Circular 1054?</p>
+              <p className="font-extrabold">Restore the Circular 1054 advisory?</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <HoldButton
                   onConfirm={reset}
@@ -788,7 +820,7 @@ export default function AdminPage() {
                   busyLabel="Resetting…"
                   className="rounded-xl bg-[#c23424] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110"
                 >
-                  Press and hold to reset
+                  Press and hold to restore
                 </HoldButton>
                 <button
                   type="button"
@@ -800,7 +832,7 @@ export default function AdminPage() {
               </div>
             </div>
           )}
-        </section>
+        </section>)}
       </div>
     </section>
   );

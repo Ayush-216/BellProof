@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import documents from '../data/fixtures/documents.json' with { type: 'json' };
 import { createDynamoStore } from '../api/cloud/dynamo.js';
-import { cloudOptions, parseArgs, root, stackOutputs } from './cloud-common.mjs';
+import { awsRequestHandler, cloudOptions, parseArgs, root, stackOutputs } from './cloud-common.mjs';
 
 const approved = new Map([
   ['1054', 'dd7d73b3fae5b458f83d54ec80e305abfe29f26328a4b76d096c41a9c181e2d6'],
@@ -16,8 +17,9 @@ const approved = new Map([
 export async function seedCloud({ tableName, bucket, region, profile }) {
   process.env.AWS_REGION = region;
   if (profile) process.env.AWS_PROFILE = profile;
-  const s3 = new S3Client({ region });
-  const store = createDynamoStore({ tableName });
+  const requestHandler = awsRequestHandler();
+  const s3 = new S3Client({ region, requestHandler });
+  const store = createDynamoStore({ tableName, client: new DynamoDBClient({ region, requestHandler }) });
 
   for (const [id, expectedHash] of approved) {
     const bytes = readFileSync(join(root, 'data', `${id}.pdf`));

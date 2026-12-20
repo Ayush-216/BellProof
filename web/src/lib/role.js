@@ -35,5 +35,5 @@ export function defaultRouteForRole(role) {
 }
 
 export function canAccessRoute(role, pathname) {
-  return (role === 'parent' || role === 'admin') && pathname === defaultRouteForRole(role);
+  const base = defaultRouteForRole(role); return (role === 'parent' || role === 'admin') && (pathname === base || pathname.startsWith(base + '/'));
 }

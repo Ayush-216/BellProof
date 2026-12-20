@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 
-const labels = { seed: 'Started replay', publish: 'Published', reset: 'Reset replay' };
+const labels = { seed: 'Initial advisory', publish: 'Published', reset: 'Restored earlier advisory' };
 
 export function ServerHistory() {
   const [events, setEvents] = useState(null);
@@ -46,14 +46,14 @@ export function ServerHistory() {
         .map((event) => (
           <li
             key={event.revision}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-surface-2 px-4 py-3 text-sm"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm"
           >
             <strong>Revision {event.revision}</strong>
             <span>
               {labels[event.action]} &middot; Circular {event.circularId}
             </span>
             <span className="ml-auto text-xs text-muted">
-              {new Date(event.createdAt.replace(' ', 'T') + 'Z').toLocaleString('en-IN', {
+              {new Date(/Z$|[+-]\d\d:\d\d$/.test(event.createdAt) ? event.createdAt : event.createdAt.replace(' ', 'T') + 'Z').toLocaleString('en-IN', {
                 dateStyle: 'medium',
                 timeStyle: 'short',
                 timeZone: 'Asia/Kolkata',
@@ -80,7 +80,7 @@ export function Verification({ report }) {
         {checks.filter(([, state]) => state === 'pass').length} checks passed
       </summary>
       {report.header?.supplied && (
-        <p className="mt-3 font-semibold">The circular header was supplied separately.</p>
+        <p className="mt-3 font-semibold">The circular header was verified separately.</p>
       )}
       {report.findings.map((finding, i) => (
         <p key={i} className="mt-2 text-rust">

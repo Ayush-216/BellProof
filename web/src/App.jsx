@@ -1,9 +1,9 @@
 import AccountGate from './pages/AccountGate.jsx';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
-import { Bell, Moon, Repeat2, ShieldCheck, Sun, TriangleAlert, Users } from 'lucide-react';
+import { Bell, FileSearch, History, Home, Moon, Repeat2, Settings, ShieldCheck, Sun, TriangleAlert, Users } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
-import { api, apiMode, authMode } from './api/client.js';
+import { api, apiMode } from './api/client.js';
 import {
   canAccessRoute,
   clearDemoRole,
@@ -11,7 +11,7 @@ import {
   readDemoRole,
   saveDemoRole,
 } from './lib/role.js';
-import RoleGatePage, { AccessDeniedPage } from './pages/RoleGatePage.jsx';
+import RoleGatePage from './pages/RoleGatePage.jsx';
 
 const FamilyPage = lazy(() => import('./pages/FamilyPage.jsx'));
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
@@ -91,10 +91,12 @@ function Dashboard({ account, logout }) {
     [navigate],
   );
 
-  const switchRole = useCallback(() => {
-    if (account) return logout();
-    clearDemoRole();
-    setRole(null);
+  const switchRole = useCallback(async () => {
+    if (account) await logout();
+    else {
+      clearDemoRole();
+      setRole(null);
+    }
     navigate('/', { replace: true });
   }, [account, logout, navigate]);
 
@@ -191,9 +193,18 @@ function Dashboard({ account, logout }) {
 
   const navItems =
     role === 'admin'
-      ? [{ to: '/admin', label: 'Admin', icon: ShieldCheck }]
+      ? [
+          { to: '/admin', label: 'Overview', icon: Home, end: true },
+          { to: '/admin/review', label: 'Review circulars', icon: FileSearch },
+          { to: '/admin/history', label: 'Publication history', icon: History },
+          { to: '/admin/settings', label: 'Settings', icon: Settings },
+        ]
       : role === 'parent'
-        ? [{ to: '/family', label: 'Family', icon: Users }]
+        ? [
+            { to: '/family', label: 'Overview', icon: Home, end: true },
+            { to: '/family/children', label: 'Children', icon: Users },
+            { to: '/family/sources', label: 'Official sources', icon: FileSearch },
+          ]
         : [];
 
   return (
@@ -229,13 +240,13 @@ function Dashboard({ account, logout }) {
                 Bell<span className="text-accent">Proof</span>
               </span>
               <span className="mt-1 block text-xs font-semibold tracking-wide text-muted">
-                Historical replay · Delhi · December 2025
+                Delhi school advisories
               </span>
             </span>
           </Link>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            {role && board && (
+            {role === 'admin' && board && (
               <span className="hidden items-center gap-2 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-xs font-bold text-muted md:inline-flex">
                 <span
                   className={`status-dot h-2 w-2 rounded-full ${offline ? 'bg-rust' : 'bg-leaf'}`}
@@ -256,31 +267,9 @@ function Dashboard({ account, logout }) {
                 ) : (
                   <Users className="h-3.5 w-3.5 text-navy" aria-hidden="true" />
                 )}
-                {account && account.username + ' / '}
-                {role === 'admin' ? 'ADMIN ROLE' : 'PARENT ROLE'}
+                {account?.username && account.username.includes('@') ? account.username + ' · ' : ''}
+                {role === 'admin' ? 'Administrator' : 'Parent'}
               </span>
-            )}
-
-            {navItems.length > 0 && (
-              <nav
-                aria-label="Role views"
-                className="flex rounded-full border border-line bg-paper p-1"
-              >
-                {navItems.map(({ to, label, icon: Icon }) => (
-                  <NavLink
-                    key={to}
-                    to={to}
-                    className={({ isActive }) =>
-                      `inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold transition-colors sm:px-4 ${
-                        isActive ? 'bg-primary text-white shadow-sm' : 'text-muted hover:text-ink'
-                      }`
-                    }
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    {label}
-                  </NavLink>
-                ))}
-              </nav>
             )}
 
             {role && (
@@ -318,12 +307,38 @@ function Dashboard({ account, logout }) {
         {role && offline && board && (
           <p className="flex items-center justify-center gap-2 border-t border-line bg-rust-soft px-4 py-1.5 text-center text-[13px] font-bold text-rust">
             <TriangleAlert className="h-4 w-4" aria-hidden="true" />
-            Cannot reach the API. Showing the last known advisory, revision {board.revision}.
+            Connection interrupted. Showing the last published advisory.
           </p>
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-start">
+        {role && (
+          <aside className="sticky top-[65px] hidden min-h-[calc(100vh-65px)] w-64 shrink-0 border-r border-line bg-surface px-4 py-6 lg:block">
+            <p className="px-3 text-xs font-extrabold tracking-widest text-muted">{role === 'admin' ? 'ADMINISTRATION' : 'FAMILY ACCOUNT'}</p>
+            <nav aria-label="Primary" className="mt-3 space-y-1">
+              {navItems.map(({ to, label, icon: Icon, end }) => (
+                <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold ${isActive ? 'bg-primary text-white' : 'text-muted hover:bg-surface-2 hover:text-ink'}`}>
+                  <Icon className="h-4.5 w-4.5" aria-hidden="true" /> {label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="mt-8 rounded-xl bg-surface-2 p-4 text-sm">
+              <p className="font-extrabold">{role === 'admin' ? 'Administrator workspace' : 'Family workspace'}</p>
+              <p className="mt-1 leading-relaxed text-muted">{role === 'admin' ? 'Review circulars before anything reaches families.' : 'Only published advisories are shown here.'}</p>
+            </div>
+          </aside>
+        )}
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          {role && (
+            <nav aria-label="Primary mobile" className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+              {navItems.map(({ to, label, icon: Icon, end }) => (
+                <NavLink key={to} to={to} end={end} className={({ isActive }) => `inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold ${isActive ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-muted'}`}>
+                  <Icon className="h-4 w-4" aria-hidden="true" /> {label}
+                </NavLink>
+              ))}
+            </nav>
+          )}
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route
@@ -358,7 +373,7 @@ function Dashboard({ account, logout }) {
                 path="/family"
                 element={
                   canAccessRoute(role, '/family') ? (
-                    <FamilyPage />
+                    <FamilyPage view="overview" />
                   ) : (
                     <Navigate to={role ? defaultRouteForRole(role) : '/'} replace />
                   )
@@ -368,14 +383,17 @@ function Dashboard({ account, logout }) {
                 path="/admin"
                 element={
                   canAccessRoute(role, '/admin') ? (
-                    <AdminPage />
-                  ) : role === 'parent' ? (
-                    <AccessDeniedPage onSwitchRole={() => switchRole()} authenticated={!!account} />
+                    <AdminPage view="overview" />
                   ) : (
-                    <Navigate to="/" replace />
+                    <Navigate to={role ? defaultRouteForRole(role) : '/'} replace />
                   )
                 }
               />
+              <Route path="/family/children" element={canAccessRoute(role, '/family/children') ? <FamilyPage view="children" /> : <Navigate to={role ? defaultRouteForRole(role) : '/'} replace />} />
+              <Route path="/family/sources" element={canAccessRoute(role, '/family/sources') ? <FamilyPage view="sources" /> : <Navigate to={role ? defaultRouteForRole(role) : '/'} replace />} />
+              <Route path="/admin/review" element={canAccessRoute(role, '/admin/review') ? <AdminPage view="review" /> : <Navigate to={role ? defaultRouteForRole(role) : '/'} replace />} />
+              <Route path="/admin/history" element={canAccessRoute(role, '/admin/history') ? <AdminPage view="history" /> : <Navigate to={role ? defaultRouteForRole(role) : '/'} replace />} />
+              <Route path="/admin/settings" element={canAccessRoute(role, '/admin/settings') ? <AdminPage view="settings" /> : <Navigate to={role ? defaultRouteForRole(role) : '/'} replace />} />
               <Route
                 path="*"
                 element={<Navigate to={role ? defaultRouteForRole(role) : '/'} replace />}
@@ -383,12 +401,13 @@ function Dashboard({ account, logout }) {
             </Route>
           </Routes>
         </Suspense>
-      </main>
+        </main>
+      </div>
 
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6 lg:px-8">
-          <p>Historical replay of Delhi Directorate of Education circulars, December 2025.</p>
-          <p>{authMode === 'cognito' ? 'Cloud workspace. No messages are sent.' : 'Local workspace. No messages are sent.'}</p>
+          <p>Based on official Delhi Directorate of Education circulars.</p>
+          <p>{'Always confirm urgent changes with your school.'}</p>
         </div>
       </footer>
     </div>
