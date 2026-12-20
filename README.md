@@ -13,7 +13,7 @@ Open http://127.0.0.1:5173 and press Ctrl+C in the terminal to stop both process
 
 Keep both servers on loopback. Restart both after upgrading. The default HTTP app requires sign-in. In the registration form choose a username (3-40 letters, digits, dots, underscores or hyphens) and a password of 12-128 characters.
 
-- Parent: leave the invite empty. Replace the fictional examples and click **Save profiles**. A fresh browser signed in to this same server can load them. Older browser-only profiles are not imported because they have no verified owner. Reload before editing if another browser saved changes.
+- Parent: leave the invite empty. Choose **Add a child**, enter a fictional name and class, then review and save the profile. A fresh browser signed in to this same server can load them. Older browser-only profiles are not imported because they have no verified owner. Reload before editing if another browser saved changes.
 - Admin: run **npm run admin-invite** in another terminal in this project on the server machine. Keep the one-time code private. Use **Create an account** and **Have an admin invitation?** within 15 minutes. Use a distinct username. The command uses the same api/.env database as the API. There is no default administrator or password recovery.
 - Use separate browser profiles or a private window for simultaneous parent and admin sessions. Cookies are shared between ordinary tabs. Sign out on shared computers. Sessions expire after eight hours or on sign-out.
 - SQLite holds password verifiers, accounts, profiles and advisory history on this machine. Protect the database and backups. This is a local historical replay. Use fictional names. No email verification or cloud synchronization is configured.

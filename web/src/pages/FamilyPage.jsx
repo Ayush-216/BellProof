@@ -9,13 +9,13 @@ import { SOURCE_URLS, TIMELINE, modeMeta } from '../lib/modes.js';
 import { randomId } from '../lib/id.js';
 
 const MAX_CHILDREN = 4;
-const DEFAULT_CHILDREN = [
+const DEMO_CHILDREN = [
   { id: 'child-1', label: 'Child 1', name: 'Aarav', grade: 3 },
   { id: 'child-2', label: 'Child 2', name: 'Meera', grade: 8 },
 ];
 
 function normalizeChildren(value) {
-  if (!Array.isArray(value) || value.length === 0) return DEFAULT_CHILDREN;
+  if (!Array.isArray(value)) return [];
   const seen = new Set();
   return value.slice(0, MAX_CHILDREN).map((child, index) => {
     let id = typeof child?.id === 'string' && child.id ? child.id : `child-${index + 1}`;
@@ -29,6 +29,28 @@ function normalizeChildren(value) {
       grade: Number.isInteger(grade) && grade >= 1 && grade <= 12 ? grade : 1,
     };
   });
+}
+
+function newChild(index) {
+  return { id: randomId('child'), label: `Child ${index + 1}`, name: '', grade: '' };
+}
+
+function EmptyProfiles({ onAdd }) {
+  return (
+    <div className="panel mt-4 p-6 sm:p-8">
+      <h2 className="text-xl font-extrabold">No children added yet</h2>
+      <p className="mt-2 max-w-lg text-muted">
+        Add a child and select their class to see its published advisory.
+      </p>
+      <button
+        type="button"
+        onClick={onAdd}
+        className="mt-5 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-extrabold text-white"
+      >
+        <Plus className="h-4 w-4" aria-hidden="true" /> Add a child
+      </button>
+    </div>
+  );
 }
 
 function PageHeader({ eyebrow, title, description, action }) {
@@ -46,12 +68,12 @@ function PageHeader({ eyebrow, title, description, action }) {
 
 export default function FamilyPage({ view = 'overview' }) {
   const { account, board, previousModes, loading, loadError, refresh } = useOutletContext();
-  const [children, setChildren] = useState(DEFAULT_CHILDREN);
+  const [children, setChildren] = useState(() => (account ? [] : DEMO_CHILDREN));
   const [version, setVersion] = useState(account ? null : 0);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
-  const [draftChildren, setDraftChildren] = useState(DEFAULT_CHILDREN);
+  const [draftChildren, setDraftChildren] = useState([]);
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
@@ -85,10 +107,12 @@ export default function FamilyPage({ view = 'overview' }) {
   ).length;
   const reviewCount = summaries.filter(({ decision }) => decision?.mode === 'needs_review').length;
   const draftChanged = JSON.stringify(draftChildren) !== JSON.stringify(children);
-  const draftValid = draftChildren.length > 0 && draftChildren.every((c) => c.name.trim());
+  const draftValid =
+    draftChildren.length > 0 &&
+    draftChildren.every((child) => child.name.trim() && Number.isInteger(child.grade));
 
   function openEditor() {
-    setDraftChildren(structuredClone(children));
+    setDraftChildren(children.length ? structuredClone(children) : [newChild(0)]);
     setConfirming(false);
     setProblem('');
     setEditorOpen(true);
@@ -99,6 +123,7 @@ export default function FamilyPage({ view = 'overview' }) {
     setConfirming(false);
   }
   async function confirmSave() {
+    if (!draftValid || saving) return;
     const profiles = normalizeChildren(draftChildren.map((c) => ({ ...c, name: c.name.trim() })));
     if (!account) {
       setChildren(profiles);
@@ -212,6 +237,9 @@ export default function FamilyPage({ view = 'overview' }) {
                       className="mt-1.5 block w-full rounded-lg border border-line bg-surface px-3 py-2.5"
                       aria-label={`Change class for child ${index + 1}`}
                     >
+                      <option value="" disabled>
+                        Select a class
+                      </option>
                       {Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => (
                         <option key={grade} value={grade}>
                           Class {roman(grade)}
@@ -235,17 +263,7 @@ export default function FamilyPage({ view = 'overview' }) {
             {draftChildren.length < MAX_CHILDREN && (
               <button
                 type="button"
-                onClick={() =>
-                  setDraftChildren((rows) => [
-                    ...rows,
-                    {
-                      id: randomId('child'),
-                      label: `Child ${rows.length + 1}`,
-                      name: '',
-                      grade: 1,
-                    },
-                  ])
-                }
+                onClick={() => setDraftChildren((rows) => [...rows, newChild(rows.length)])}
                 className="inline-flex items-center gap-2 rounded-lg border border-primary px-3.5 py-2.5 text-sm font-extrabold text-primary-text"
               >
                 <Plus className="h-4 w-4" /> Add a child
@@ -338,15 +356,21 @@ export default function FamilyPage({ view = 'overview' }) {
         <PageHeader
           eyebrow="FAMILY ACCOUNT"
           title="Children"
-          description="Student details are locked to prevent accidental changes. Use Edit details, review the changes, then confirm."
+          description={
+            children.length
+              ? 'Edit your saved profiles and review the changes before confirming.'
+              : 'Manage the child profiles in your family account.'
+          }
           action={
-            <button
-              type="button"
-              onClick={openEditor}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-extrabold text-white"
-            >
-              <Pencil className="h-4 w-4" /> Edit details
-            </button>
+            children.length > 0 && (
+              <button
+                type="button"
+                onClick={openEditor}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-extrabold text-white"
+              >
+                <Pencil className="h-4 w-4" /> Edit details
+              </button>
+            )
           }
         />
         {problem && (
@@ -354,45 +378,49 @@ export default function FamilyPage({ view = 'overview' }) {
             {problem}
           </p>
         )}
-        <div className="panel mt-6 overflow-hidden">
-          <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <h2 className="font-extrabold">Saved student profiles</h2>
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted">
-              <Lock className="h-3.5 w-3.5" /> LOCKED
-            </span>
+        {children.length ? (
+          <div className="panel mt-6 overflow-hidden">
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <h2 className="font-extrabold">Saved student profiles</h2>
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted">
+                <Lock className="h-3.5 w-3.5" /> LOCKED
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="bg-surface-2 text-muted">
+                  <tr>
+                    <th className="px-5 py-3">Student</th>
+                    <th className="px-5 py-3">Class</th>
+                    <th className="px-5 py-3">Current instruction</th>
+                    <th className="px-5 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summaries.map(({ child, decision }) => {
+                    const meta = modeMeta(decision?.mode);
+                    return (
+                      <tr key={child.id} className="border-t border-line">
+                        <td className="px-5 py-4 font-extrabold">{child.name}</td>
+                        <td className="px-5 py-4">{classLabel(child.grade)}</td>
+                        <td className="px-5 py-4">
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${meta.soft}`}
+                          >
+                            {meta.shortLabel}
+                          </span>
+                        </td>
+                        <td className="px-5 py-4 text-muted">Saved to account</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-surface-2 text-muted">
-                <tr>
-                  <th className="px-5 py-3">Student</th>
-                  <th className="px-5 py-3">Class</th>
-                  <th className="px-5 py-3">Current instruction</th>
-                  <th className="px-5 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summaries.map(({ child, decision }) => {
-                  const meta = modeMeta(decision?.mode);
-                  return (
-                    <tr key={child.id} className="border-t border-line">
-                      <td className="px-5 py-4 font-extrabold">{child.name}</td>
-                      <td className="px-5 py-4">{classLabel(child.grade)}</td>
-                      <td className="px-5 py-4">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${meta.soft}`}
-                        >
-                          {meta.shortLabel}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-muted">Saved to account</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        ) : (
+          <EmptyProfiles onAdd={openEditor} />
+        )}
         <p className="mt-4 text-sm text-muted">
           Profiles are private to your account and are used only to match each child to the correct
           class instruction.
@@ -493,12 +521,14 @@ export default function FamilyPage({ view = 'overview' }) {
         title="Does my child go to school?"
         description="The latest published instruction for every child, with the official circular behind it."
         action={
-          <Link
-            to="/family/children"
-            className="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2.5 text-sm font-extrabold text-primary-text"
-          >
-            <Pencil className="h-4 w-4" /> Manage children
-          </Link>
+          children.length > 0 && (
+            <Link
+              to="/family/children"
+              className="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2.5 text-sm font-extrabold text-primary-text"
+            >
+              <Pencil className="h-4 w-4" /> Manage children
+            </Link>
+          )
         }
       />
       <div className="mt-6 grid gap-4 md:grid-cols-4">
@@ -536,23 +566,29 @@ export default function FamilyPage({ view = 'overview' }) {
       <div className="mt-6 flex items-end justify-between gap-4">
         <div>
           <h2 className="text-xl font-extrabold">Your children</h2>
-          <p className="mt-1 text-sm text-muted">Details are locked. Manage them from Children.</p>
+          {children.length > 0 && (
+            <p className="mt-1 text-sm text-muted">Manage saved profiles from Children.</p>
+          )}
         </div>
         <Link to="/family/sources" className="text-sm font-extrabold text-primary-text">
           View official sources
         </Link>
       </div>
-      <div className="mt-4 grid gap-5 md:grid-cols-2">
-        {summaries.map(({ child, decision }) => (
-          <ChildCard
-            key={child.id}
-            child={child}
-            decision={decision}
-            asOf={board.asOf}
-            previousMode={previousModes[child.grade]}
-          />
-        ))}
-      </div>
+      {children.length ? (
+        <div className="mt-4 grid gap-5 md:grid-cols-2">
+          {summaries.map(({ child, decision }) => (
+            <ChildCard
+              key={child.id}
+              child={child}
+              decision={decision}
+              asOf={board.asOf}
+              previousMode={previousModes[child.grade]}
+            />
+          ))}
+        </div>
+      ) : (
+        <EmptyProfiles onAdd={openEditor} />
+      )}
       {editor}
     </section>
   );
