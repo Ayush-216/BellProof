@@ -6,13 +6,12 @@ let callback;
 const returnUrl = () => new window.URL('/', window.location.origin).href;
 const callbackUrl = () => new window.URL('/auth/callback', window.location.origin).href;
 
-function client() {
-  if (manager) return manager;
+function createClient(authPath) {
   const issuer = import.meta.env.VITE_COGNITO_ISSUER;
   const domain = import.meta.env.VITE_COGNITO_DOMAIN;
   const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID;
   if (!issuer || !domain || !clientId) throw new Error('Cognito sign-in is missing configuration.');
-  manager = new UserManager({
+  return new UserManager({
     authority: issuer,
     client_id: clientId,
     redirect_uri: callbackUrl(),
@@ -24,13 +23,16 @@ function client() {
     stateStore: new WebStorageStateStore({ store: window.sessionStorage }),
     metadata: {
       issuer,
-      authorization_endpoint: new window.URL('/oauth2/authorize', domain).href,
+      authorization_endpoint: new window.URL(authPath, domain).href,
       token_endpoint: new window.URL('/oauth2/token', domain).href,
       revocation_endpoint: new window.URL('/oauth2/revoke', domain).href,
       jwks_uri: issuer.replace(/\/$/, '') + '/.well-known/jwks.json',
     },
   });
-  return manager;
+}
+
+function client() {
+  return (manager ??= createClient('/oauth2/authorize'));
 }
 
 export function readCognitoUser() {
@@ -44,8 +46,9 @@ export function readCognitoUser() {
   }
   return client().getUser();
 }
-export function startCognitoLogin() {
-  return client().signinRedirect();
+export function startCognitoLogin({ register = false } = {}) {
+  const auth = register ? createClient('/signup') : client();
+  return auth.signinRedirect();
 }
 export async function cognitoAccessToken() {
   const user = await client().getUser();

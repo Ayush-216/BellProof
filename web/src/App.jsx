@@ -2,7 +2,16 @@ import CognitoGate from './pages/CognitoGate.jsx';
 import { cognitoEnabled } from './api/cognito.js';
 import AccountGate from './pages/AccountGate.jsx';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import {
   Bell,
   FileSearch,
@@ -25,6 +34,13 @@ import {
   readDemoRole,
   saveDemoRole,
 } from './lib/role.js';
+import {
+  InformationPage,
+  isInformationPage,
+  PublicHome,
+  SiteFooter,
+  SiteLayout,
+} from './pages/PublicSite.jsx';
 import RoleGatePage, { AccessDeniedPage } from './pages/RoleGatePage.jsx';
 
 const FamilyPage = lazy(() => import('./pages/FamilyPage.jsx'));
@@ -73,6 +89,19 @@ function PageFallback() {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
+  if (isInformationPage(pathname))
+    return (
+      <SiteLayout>
+        <InformationPage pathname={pathname} />
+      </SiteLayout>
+    );
+  if (cognitoEnabled && apiMode === 'http' && pathname === '/')
+    return (
+      <SiteLayout>
+        <PublicHome />
+      </SiteLayout>
+    );
   if (apiMode === 'mock') return <Dashboard />;
   const Gate = cognitoEnabled ? CognitoGate : AccountGate;
   return (
@@ -479,12 +508,7 @@ function Dashboard({ account, logout }) {
         </main>
       </div>
 
-      <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6 lg:px-8">
-          <p>Historical replay of Delhi Directorate of Education circulars, December 2025.</p>
-          <p>{'Always confirm urgent changes with your school.'}</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

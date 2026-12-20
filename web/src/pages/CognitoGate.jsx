@@ -1,8 +1,18 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import AuthEntry from './AuthEntry.jsx';
+import { SiteLayout } from './PublicSite.jsx';
 import { api } from '../api/client.js';
 import { endCognitoSession, readCognitoUser, startCognitoLogin } from '../api/cognito.js';
 
 export default function CognitoGate({ children }) {
+  const { pathname } = useLocation();
+  const mode =
+    pathname === '/sign-up'
+      ? 'signup'
+      : /^\/(admin(?:\/|$)|sign-in\/admin$)/.test(pathname)
+        ? 'admin'
+        : 'parent';
   const [account, setAccount] = useState(undefined);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,7 +45,7 @@ export default function CognitoGate({ children }) {
     setBusy(true);
     setError('');
     try {
-      await startCognitoLogin();
+      await startCognitoLogin({ register: mode === 'signup' });
     } catch {
       setError('Could not start AWS sign-in. Try again.');
       setBusy(false);
@@ -49,32 +59,8 @@ export default function CognitoGate({ children }) {
     );
   if (account) return children(account, endCognitoSession);
   return (
-    <main className="mx-auto max-w-lg px-5 py-12">
-      <div className="hero-panel">
-        <div className="hero-content px-7 py-8">
-          <h1 className="font-display text-4xl font-bold">Sign in to BellProof</h1>
-          <p className="mt-3">View family advisories or review school circulars.</p>
-        </div>
-      </div>
-      <div className="panel mt-5 space-y-4 p-7">
-        {error && (
-          <p role="alert" className="text-rust">
-            {error}
-          </p>
-        )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={signIn}
-          className="w-full rounded-xl bg-primary p-3 font-bold text-white"
-        >
-          {busy ? 'Opening sign-in...' : 'Continue to AWS sign-in'}
-        </button>
-        <p className="text-sm text-muted">
-          Parents can create an account on the sign-in page. School administrators need to be added
-          by the school.
-        </p>
-      </div>
-    </main>
+    <SiteLayout>
+      <AuthEntry mode={mode} busy={busy} error={error} onContinue={signIn} />
+    </SiteLayout>
   );
 }
