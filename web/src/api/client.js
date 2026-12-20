@@ -44,6 +44,9 @@ function normalize(error) {
   if (error.code === 'ECONNABORTED') {
     return new ApiError(0, 'TIMEOUT', 'The BellProof API took too long to respond. Try again.');
   }
+  if (cognitoEnabled && error.response?.status === 401) {
+    return new ApiError(401, 'SESSION_EXPIRED', 'Sign in again.');
+  }
   if (error.response) {
     return new ApiError(
       error.response.status,

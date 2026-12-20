@@ -13,6 +13,7 @@
   ],
   "scripts": {
     "admin-invite": "npm run admin-invite --workspace api",
+    "package:lambda": "node scripts/package-lambda.mjs",
     "dev": "node scripts/dev.js",
     "test": "npm test --workspaces",
     "build": "npm run build --workspace web",
@@ -22,5 +23,8 @@
   },
   "optionalDependencies": {
     "node-win-x64": "24.24.0"
+  },
+  "devDependencies": {
+    "yazl": "^3.3.1"
   }
 }

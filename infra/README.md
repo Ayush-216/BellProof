@@ -1,6 +1,6 @@
 # BellProof Cognito candidate
 
-The local app uses SQLite accounts by default. Set the cloud auth variables below to test the Cognito user pool with the local replay. The public API Gateway and Amplify deployment are later steps. Use fictional identities for the replay.
+The local app uses SQLite accounts by default. Set the cloud auth variables below to test the Cognito user pool with the local replay. The public API Gateway deployment is documented below. Amplify hosting is a later step. Use fictional identities for the replay.
 
 ## Deploy the candidate pool
 
@@ -99,3 +99,31 @@ Set API `PDF_MODE=s3` and `S3_DOCUMENT_BUCKET` alongside Cognito and DynamoDB co
 - The Lambda runtime needs read access to official/ and read/write access to staging/ in this bucket, with bucket-level ListBucket for missing-object responses. The separate provisioning principal seeds official/ and may remove test staging objects. The runtime does not need to write official/ or change bucket configuration.
 
 For teardown, first confirm that the candidate bucket contains only data approved for removal. Empty it explicitly before deleting the stack. Keep the source PDFs and credentials outside Git.
+
+## Lambda and API Gateway candidate
+
+Build the deployment ZIP with Node 24 and npm.
+
+```bash
+npm ci
+npm run package:lambda
+```
+
+The packager installs production dependencies in a temporary directory, checks that the entry point imports, and saves `dist/lambda/bellproof-api.zip`. It includes the tracked policy rules and reviewed document fixture. The Lambda uses reviewed extraction and S3 checksums, so the local PDF parser is excluded from the archive. Environment files, SQLite databases, and raw PDFs stay outside the package.
+
+A scoped deployment principal needs permission to create the BellProof API stack, upload the artifact, and pass the dedicated Lambda execution role. The runtime role should trust only Lambda and have access to the one DynamoDB table, the BellProof PDF prefixes, and the candidate log group. Cloud deployment runs reviewed extraction. The local server retains both reviewed and explicitly enabled external extraction.
+
+Upload the ZIP to the existing private document bucket using a key of `deployment/<zip-sha256>.zip`. Deploy `infra/api.yaml` as `bellproof-api-candidate` using the following parameters.
+
+| Parameter | Value |
+| --- | --- |
+| CodeBucket | BucketName output from the S3 stack |
+| ArtifactKey | Digest-addressed key of the ZIP in that bucket |
+| RuntimeRoleArn | ARN of the dedicated Lambda role |
+| UserPoolId and UserPoolClientId | Cognito stack outputs |
+| DynamoTableName | BellProofCandidate by default |
+| BrowserOrigin | http://localhost:5173 for local smoke tests, then the exact Amplify HTTPS origin |
+
+The API stack outputs `ApiUrl`. Set `VITE_API_BASE_URL` to `ApiUrl/api` for frontend smoke tests. Keep Cognito and S3 browser settings enabled as described above. API Gateway serves CORS preflight, exposes `GET /api/health`, and requires a Cognito access token with the openid scope on application routes. The API validates access tokens again and applies Cedar to the verified role. Native Cognito console accounts and IAM developer identities are separate.
+
+Lambda writes route, request ID, and status to `/aws/lambda/bellproof-api-candidate` with seven-day retention. Test health, invalid tokens, parent board and family reads, denied admin actions, signed evidence links, and an admin preview. Use fictional accounts and keep the candidate board unchanged during the smoke test.

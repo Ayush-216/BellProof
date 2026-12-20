@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises'
 import { identify, directiveIds } from '../../intake/reviewed.js'
-import { readDirectivePages } from '../../intake/pages.js'
 import { preparePages } from './validation.js'
 
 export { directiveIds }
@@ -13,6 +12,7 @@ export async function sampleBytes(id) {
 }
 
 export async function readDirective(id) {
+  const { readDirectivePages } = await import('../../intake/pages.js')
   const pages = await readDirectivePages(await sampleBytes(id))
   return preparePages(pages)
 }
